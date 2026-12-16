@@ -110,9 +110,10 @@ pub fn close(handle: FileHandle) -> Result(Nil, FioError) {
 
 /// Open a file, run `callback` with the handle, then **always** close it.
 ///
-/// This is the recommended way to use file handles. It is equivalent to
-/// try-finally in other languages: the handle is closed even if `callback`
-/// returns `Error` or if the Gleam runtime panics.
+/// This is the recommended way to use file handles: the handle is closed
+/// even if `callback` returns `Error`. A panic in `callback` skips the close;
+/// on Erlang the file is closed when the owning process exits, on JavaScript
+/// the descriptor stays open.
 ///
 /// Designed for use with Gleam's `use` syntax:
 ///
