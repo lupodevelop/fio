@@ -58,6 +58,7 @@
 import fio/error.{type FioError}
 import fio/internal/io
 import gleam/bit_array
+import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 
@@ -165,17 +166,19 @@ pub fn read_chunk(
 /// Reads sequentially in 64 KiB chunks until EOF. Suitable for files of
 /// arbitrary size (only the final result is materialised in memory).
 pub fn read_all_bits(handle: FileHandle) -> Result(BitArray, FioError) {
-  do_read_all_bits(handle, <<>>)
+  do_read_all_bits(handle, [])
 }
 
+// Chunks are joined once at EOF: appending each one copies the whole
+// accumulator on JavaScript.
 fn do_read_all_bits(
   handle: FileHandle,
-  acc: BitArray,
+  acc: List(BitArray),
 ) -> Result(BitArray, FioError) {
   use chunk <- result.try(io.read_chunk(handle.inner, 65_536))
   case chunk {
-    None -> Ok(acc)
-    Some(data) -> do_read_all_bits(handle, bit_array.append(acc, data))
+    None -> Ok(bit_array.concat(list.reverse(acc)))
+    Some(data) -> do_read_all_bits(handle, [data, ..acc])
   }
 }
 
