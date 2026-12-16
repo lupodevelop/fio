@@ -122,9 +122,7 @@ write_file_bits(Path, Content) ->
 %% is guaranteed to be atomic on POSIX. The unique suffix prevents
 %% collisions under concurrent writers.
 write_file_atomic(Path, Content) ->
-    Dir = filename:dirname(Path),
-    Unique = integer_to_binary(erlang:unique_integer([positive, monotonic])),
-    TmpPath = filename:join(Dir, <<".__fio_tmp_", Unique/binary>>),
+    TmpPath = filename:join(filename:dirname(Path), unique_name(<<".__fio_tmp_">>)),
     case file:write_file(TmpPath, Content) of
         ok ->
             case file:rename(TmpPath, Path) of
@@ -328,9 +326,10 @@ get_tmp_dir() ->
     end,
     unicode:characters_to_binary(Dir).
 
+%% Random, not a counter: other VMs and processes share the temp directory.
 unique_name(Prefix) ->
-    Unique = integer_to_binary(erlang:unique_integer([positive, monotonic])),
-    <<Prefix/binary, Unique/binary>>.
+    Random = binary:encode_hex(crypto:strong_rand_bytes(8)),
+    <<Prefix/binary, Random/binary>>.
 
 %% --- Touch & Link reading ---
 

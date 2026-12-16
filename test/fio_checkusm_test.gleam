@@ -1,6 +1,8 @@
 import fio
 import fio/error
 import fio/types
+import gleam/int
+import gleam/string
 import gleeunit/should
 
 pub fn with_temp_file_test() {
@@ -57,4 +59,12 @@ pub fn checksum_test() {
 pub fn checksum_not_found_test() {
   fio.checksum("non_existent_file.txt", types.Sha256)
   |> should.equal(Error(error.Enoent))
+}
+
+// A counter suffix would collide across VMs sharing the temp directory.
+pub fn temp_names_are_not_counters_test() {
+  use path <- fio.with_temp_file()
+  let suffix = string.replace(fio.base_name(path), "fio_tmp_file_", "")
+  int.parse(suffix) |> should.be_error
+  Ok(Nil)
 }

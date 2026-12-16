@@ -297,7 +297,7 @@ export function get_tmp_dir() {
 }
 
 export function unique_name(prefix) {
-  return prefix + Date.now() + Math.random().toString(36).slice(2);
+  return prefix + crypto.randomBytes(8).toString("hex");
 }
 
 // --- Touch & Link reading ---
@@ -347,10 +347,7 @@ export function checksum(filePath, algo) {
 // If anything fails the temp file is cleaned up before returning Error.
 export function write_file_atomic(filePath, content) {
   const dir = path.dirname(filePath);
-  const tmpPath = path.join(
-    dir,
-    `.__fio_tmp_${Date.now()}_${Math.random().toString(36).slice(2)}`
-  );
+  const tmpPath = path.join(dir, unique_name(".__fio_tmp_"));
   try {
     fs.writeFileSync(tmpPath, content, "utf8");
     try {
@@ -375,10 +372,7 @@ export function write_file_atomic(filePath, content) {
 
 export function write_file_bits_atomic(filePath, bits) {
   const dir = path.dirname(filePath);
-  const tmpPath = path.join(
-    dir,
-    `.__fio_tmp_${Date.now()}_${Math.random().toString(36).slice(2)}`
-  );
+  const tmpPath = path.join(dir, unique_name(".__fio_tmp_"));
   try {
     fs.writeFileSync(tmpPath, fromBitArray(bits));
     try {
