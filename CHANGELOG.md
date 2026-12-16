@@ -29,6 +29,9 @@ Changes by Daniele.
 - JavaScript: `EBADMSG`, `EDEADLK`, `EDQUOT` and `ENOTBLK` map to their own errors instead of `Unknown`, as on Erlang.
 - `ensure_file` returns `Eisdir` when the path is a directory.
 - Requires Gleam 1.19.2 or later.
+- `handle.read_all_bits` (and `handle.read_all`) runs in linear time on JavaScript; it used to copy the whole buffer for each 64 KiB chunk.
+- `checksum` reads the file in 64 KiB chunks instead of loading it into memory.
+- `crypto` is declared in the Erlang application, so OTP releases include it.
 
 ## [1.2.1] - 2026-04-21
 
