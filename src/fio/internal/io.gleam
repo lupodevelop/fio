@@ -197,7 +197,10 @@ pub fn read_chunk(
 }
 
 /// Write a UTF-8 string to the handle at the current position.
-pub fn write_handle(handle: RawHandle, content: String) -> Result(Nil, FioError) {
+pub fn write_handle(
+  handle: RawHandle,
+  content: String,
+) -> Result(Nil, FioError) {
   do_write_handle(handle, content) |> map_ffi_error
 }
 

@@ -417,7 +417,10 @@ pub fn write_new(path: String, content: String) -> Result(Nil, FioError) {
 
 /// Writes content to a file. If the file already has identical content, it
 /// skips rewriting and returns `False`. If it overwrote or created, returns `True`.
-pub fn write_if_changed(path: String, content: String) -> Result(Bool, FioError) {
+pub fn write_if_changed(
+  path: String,
+  content: String,
+) -> Result(Bool, FioError) {
   case read(path) {
     Ok(existing) if existing == content -> Ok(False)
     _ -> {
