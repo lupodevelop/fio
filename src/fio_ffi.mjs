@@ -324,7 +324,8 @@ export function touch(filePath) {
       fs.utimesSync(filePath, now, now);
     } catch (e) {
       if (e.code === "ENOENT") {
-        fs.writeFileSync(filePath, "");
+        // "a" creates the file without truncating one made meanwhile.
+        fs.appendFileSync(filePath, "");
       } else {
         throw e;
       }

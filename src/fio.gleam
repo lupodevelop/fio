@@ -237,10 +237,8 @@ pub fn copy_directory(src: String, dest: String) -> Result(Nil, FioError) {
 /// Create a file if it does not already exist.
 /// If the file already exists this is a no-op and returns `Ok(Nil)`.
 pub fn ensure_file(path: String) -> Result(Nil, FioError) {
-  case internal.exists(path) {
-    True -> Ok(Nil)
-    False -> internal.write(path, "")
-  }
+  // Appending nothing creates a missing file and never truncates one.
+  internal.append(path, "")
 }
 
 /// Copy `src` to `dest` only when `src` is newer than `dest`.

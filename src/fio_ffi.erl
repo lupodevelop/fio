@@ -354,7 +354,8 @@ touch(Path) ->
                 {error, Reason} -> map_error(Reason)
             end;
         {error, enoent} ->
-            case file:write_file(Path, <<>>) of
+            %% append creates the file without truncating one made meanwhile.
+            case file:write_file(Path, <<>>, [append]) of
                 ok -> {ok, nil};
                 {error, Reason} -> map_error(Reason)
             end;
