@@ -5,6 +5,7 @@ import fio/json as fjson
 import fio/observer
 import fio/path
 import fio/types
+import fio_test_support.{tmp}
 import gleam/bit_array
 import gleam/list
 import gleam/option.{None, Some}
@@ -23,14 +24,14 @@ pub fn main() {
 // ============================================================================
 
 pub fn write_and_read_test() {
-  let p = "_test_rw.txt"
+  let p = tmp("_test_rw.txt")
   let assert Ok(_) = fio.write(p, "hello fio")
   fio.read(p) |> should.equal(Ok("hello fio"))
   let assert Ok(_) = fio.delete(p)
 }
 
 pub fn write_bits_and_read_bits_test() {
-  let p = "_test_bits.bin"
+  let p = tmp("_test_bits.bin")
   let data = <<0, 1, 2, 255>>
   let assert Ok(_) = fio.write_bits(p, data)
   fio.read_bits(p) |> should.equal(Ok(data))
@@ -38,7 +39,7 @@ pub fn write_bits_and_read_bits_test() {
 }
 
 pub fn append_test() {
-  let p = "_test_append.txt"
+  let p = tmp("_test_append.txt")
   let assert Ok(_) = fio.write(p, "line1")
   let assert Ok(_) = fio.append(p, "\nline2")
   fio.read(p) |> should.equal(Ok("line1\nline2"))
@@ -46,7 +47,7 @@ pub fn append_test() {
 }
 
 pub fn write_atomic_test() {
-  let p = "_test_atomic.txt"
+  let p = tmp("_test_atomic.txt")
   let assert Ok(_) = fio.write_atomic(p, "atomic content")
   fio.read(p) |> should.equal(Ok("atomic content"))
   // Overwrite atomically: readers never see partial state
@@ -56,7 +57,7 @@ pub fn write_atomic_test() {
 }
 
 pub fn write_atomic_keeps_permissions_test() {
-  let p = "_test_atomic_mode.txt"
+  let p = tmp("_test_atomic_mode.txt")
   let assert Ok(_) = fio.write(p, "old")
   let assert Ok(_) = fio.set_permissions_octal(p, 0o600)
   let assert Ok(_) = fio.write_atomic(p, "new")
@@ -67,7 +68,7 @@ pub fn write_atomic_keeps_permissions_test() {
 }
 
 pub fn write_bits_atomic_test() {
-  let p = "_test_atomic_bits.bin"
+  let p = tmp("_test_atomic_bits.bin")
   let data = <<0xDE, 0xAD, 0xBE, 0xEF>>
   let assert Ok(_) = fio.write_bits_atomic(p, data)
   fio.read_bits(p) |> should.equal(Ok(data))
@@ -88,7 +89,7 @@ pub fn read_nonexistent_test() {
 // ============================================================================
 
 pub fn exists_test() {
-  let p = "_test_exists.txt"
+  let p = tmp("_test_exists.txt")
   fio.exists(p) |> should.equal(False)
   let assert Ok(_) = fio.write(p, "x")
   fio.exists(p) |> should.equal(True)
@@ -96,7 +97,7 @@ pub fn exists_test() {
 }
 
 pub fn exists_directory_test() {
-  let d = "_test_exists_dir"
+  let d = tmp("_test_exists_dir")
   let assert Ok(_) = fio.create_directory(d)
   fio.exists(d) |> should.equal(True)
   let assert Ok(_) = fio.delete_directory(d)
@@ -107,7 +108,7 @@ pub fn exists_directory_test() {
 // ============================================================================
 
 pub fn delete_test() {
-  let p = "_test_del.txt"
+  let p = tmp("_test_del.txt")
   let assert Ok(_) = fio.write(p, "x")
   fio.exists(p) |> should.equal(True)
   let assert Ok(_) = fio.delete(p)
@@ -115,7 +116,7 @@ pub fn delete_test() {
 }
 
 pub fn delete_all_test() {
-  let dir = "_test_del_all"
+  let dir = tmp("_test_del_all")
   let assert Ok(_) = fio.create_directory_all(dir <> "/sub")
   let assert Ok(_) = fio.write(dir <> "/sub/file.txt", "deep")
   let assert Ok(_) = fio.delete_all(dir)
@@ -127,7 +128,7 @@ pub fn delete_all_test() {
 // ============================================================================
 
 pub fn file_info_test() {
-  let p = "_test_info.txt"
+  let p = tmp("_test_info.txt")
   let assert Ok(_) = fio.write(p, "hello")
   let assert Ok(info) = fio.file_info(p)
   info.size |> should.equal(5)
@@ -137,7 +138,7 @@ pub fn file_info_test() {
 
 pub fn file_info_dev_nonzero_test() {
   // Ensure `dev` is meaningful so list_recursive can use it for loop detection.
-  let p = "_test_info_dev.txt"
+  let p = tmp("_test_info_dev.txt")
   let assert Ok(_) = fio.write(p, "hello")
   let assert Ok(info) = fio.file_info(p)
   { info.dev != 0 } |> should.equal(True)
@@ -145,7 +146,7 @@ pub fn file_info_dev_nonzero_test() {
 }
 
 pub fn is_directory_test() {
-  let d = "_test_isdir"
+  let d = tmp("_test_isdir")
   let assert Ok(_) = fio.create_directory(d)
   fio.is_directory(d) |> should.equal(Ok(True))
   fio.is_file(d) |> should.equal(Ok(False))
@@ -153,7 +154,7 @@ pub fn is_directory_test() {
 }
 
 pub fn is_file_test() {
-  let p = "_test_isfile.txt"
+  let p = tmp("_test_isfile.txt")
   let assert Ok(_) = fio.write(p, "x")
   fio.is_file(p) |> should.equal(Ok(True))
   fio.is_directory(p) |> should.equal(Ok(False))
@@ -165,8 +166,8 @@ pub fn is_file_test() {
 // ============================================================================
 
 pub fn copy_test() {
-  let src = "_test_copy_src.txt"
-  let dst = "_test_copy_dst.txt"
+  let src = tmp("_test_copy_src.txt")
+  let dst = tmp("_test_copy_dst.txt")
   let assert Ok(_) = fio.write(src, "copy me")
   let assert Ok(_) = fio.copy(src, dst)
   fio.read(dst) |> should.equal(Ok("copy me"))
@@ -175,8 +176,8 @@ pub fn copy_test() {
 }
 
 pub fn rename_test() {
-  let old = "_test_rename_old.txt"
-  let new = "_test_rename_new.txt"
+  let old = tmp("_test_rename_old.txt")
+  let new = tmp("_test_rename_new.txt")
   let assert Ok(_) = fio.write(old, "move me")
   let assert Ok(_) = fio.rename(old, new)
   fio.exists(old) |> should.equal(False)
@@ -189,14 +190,14 @@ pub fn rename_test() {
 // ============================================================================
 
 pub fn create_directory_all_test() {
-  let d = "_test_mkdirp/a/b/c"
+  let d = tmp("_test_mkdirp/a/b/c")
   let assert Ok(_) = fio.create_directory_all(d)
   fio.is_directory(d) |> should.equal(Ok(True))
-  let assert Ok(_) = fio.delete_all("_test_mkdirp")
+  let assert Ok(_) = fio.delete_all(tmp("_test_mkdirp"))
 }
 
 pub fn list_test() {
-  let d = "_test_list"
+  let d = tmp("_test_list")
   let assert Ok(_) = fio.create_directory(d)
   let assert Ok(_) = fio.write(d <> "/a.txt", "a")
   let assert Ok(_) = fio.write(d <> "/b.txt", "b")
@@ -211,8 +212,8 @@ pub fn list_test() {
 // ============================================================================
 
 pub fn create_symlink_test() {
-  let target = "_test_sym_target.txt"
-  let link = "_test_sym_link.txt"
+  let target = tmp("_test_sym_target.txt")
+  let link = tmp("_test_sym_link.txt")
   let assert Ok(_) = fio.write(target, "linked")
   case fio.create_symlink(target: target, link: link) {
     Ok(_) -> {
@@ -231,7 +232,7 @@ pub fn create_symlink_test() {
 // ============================================================================
 
 pub fn permissions_test() {
-  let p = "_test_perms.txt"
+  let p = tmp("_test_perms.txt")
   let assert Ok(_) = fio.write(p, "x")
   let perms =
     types.FilePermissions(
@@ -257,7 +258,7 @@ pub fn permissions_test() {
 }
 
 pub fn set_permissions_octal_test() {
-  let p = "_test_perms_o.txt"
+  let p = tmp("_test_perms_o.txt")
   let assert Ok(_) = fio.write(p, "x")
 
   case fio.set_permissions_octal(p, 0o644) {
@@ -385,7 +386,7 @@ pub fn file_permissions_roundtrip_test() {
 // ============================================================================
 
 pub fn touch_creates_new_file_test() {
-  let p = "_test_touch_new.txt"
+  let p = tmp("_test_touch_new.txt")
   let assert False = fio.exists(p)
   let assert Ok(_) = fio.touch(p)
   fio.exists(p) |> should.equal(True)
@@ -395,7 +396,7 @@ pub fn touch_creates_new_file_test() {
 }
 
 pub fn touch_updates_existing_test() {
-  let p = "_test_touch_existing.txt"
+  let p = tmp("_test_touch_existing.txt")
   let assert Ok(_) = fio.write(p, "hello")
   let assert Ok(_) = fio.touch(p)
   // Content should be preserved
@@ -408,8 +409,8 @@ pub fn touch_updates_existing_test() {
 // ============================================================================
 
 pub fn read_link_test() {
-  let target = "_test_readlink_target.txt"
-  let link = "_test_readlink_link.txt"
+  let target = tmp("_test_readlink_target.txt")
+  let link = tmp("_test_readlink_link.txt")
   let assert Ok(_) = fio.write(target, "target content")
   case fio.create_symlink(target: target, link: link) {
     Ok(_) -> {
@@ -423,7 +424,7 @@ pub fn read_link_test() {
 }
 
 pub fn read_link_not_a_link_test() {
-  let p = "_test_readlink_nolink.txt"
+  let p = tmp("_test_readlink_nolink.txt")
   let assert Ok(_) = fio.write(p, "regular file")
   case fio.read_link(p) {
     Error(_) -> Nil
@@ -473,7 +474,7 @@ pub fn safe_relative_blocks_windows_backslashes_test() {
 
 pub fn delete_all_nonexistent_test() {
   // Should succeed silently on non-existent path
-  fio.delete_all("_test_nonexistent_dir_12345")
+  fio.delete_all(tmp("_test_nonexistent_dir_12345"))
   |> should.equal(Ok(Nil))
 }
 
@@ -482,7 +483,7 @@ pub fn delete_all_nonexistent_test() {
 // ============================================================================
 
 pub fn read_not_utf8_test() {
-  let p = "_test_not_utf8.bin"
+  let p = tmp("_test_not_utf8.bin")
   // Write invalid UTF-8 bytes
   let assert Ok(_) = fio.write_bits(p, <<0xFF, 0xFE, 0x80, 0x81, 0x82>>)
   case fio.read(p) {
@@ -493,7 +494,7 @@ pub fn read_not_utf8_test() {
 }
 
 pub fn list_recursive_symlink_loop_test() {
-  let base = "_test_recursive_loop"
+  let base = tmp("_test_recursive_loop")
   let file = base <> "/a.txt"
   let link = base <> "/loop"
 
@@ -596,7 +597,7 @@ fn list_append(a: List(x), b: List(x)) -> List(x) {
 // ============================================================================
 
 pub fn handle_read_all_test() {
-  let p = "_test_handle_read.txt"
+  let p = tmp("_test_handle_read.txt")
   let assert Ok(_) = fio.write(p, "handle content")
   let assert Ok(h) = handle.open(p, handle.ReadOnly)
   let assert Ok(content) = handle.read_all(h)
@@ -606,7 +607,7 @@ pub fn handle_read_all_test() {
 }
 
 pub fn handle_write_test() {
-  let p = "_test_handle_write.txt"
+  let p = tmp("_test_handle_write.txt")
   let assert Ok(h) = handle.open(p, handle.WriteOnly)
   let assert Ok(_) = handle.write(h, "written via handle")
   let assert Ok(_) = handle.close(h)
@@ -615,7 +616,7 @@ pub fn handle_write_test() {
 }
 
 pub fn handle_append_test() {
-  let p = "_test_handle_append.txt"
+  let p = tmp("_test_handle_append.txt")
   let assert Ok(_) = fio.write(p, "first")
   let assert Ok(h) = handle.open(p, handle.AppendOnly)
   let assert Ok(_) = handle.write(h, " second")
@@ -625,7 +626,7 @@ pub fn handle_append_test() {
 }
 
 pub fn handle_read_chunk_test() {
-  let p = "_test_handle_chunk.txt"
+  let p = tmp("_test_handle_chunk.txt")
   let assert Ok(_) = fio.write(p, "abcdefgh")
   let assert Ok(h) = handle.open(p, handle.ReadOnly)
   // First chunk: exactly 4 bytes
@@ -649,7 +650,7 @@ pub fn handle_open_nonexistent_test() {
 }
 
 pub fn handle_bits_roundtrip_test() {
-  let p = "_test_handle_bits.bin"
+  let p = tmp("_test_handle_bits.bin")
   let data = <<0xCA, 0xFE, 0xBA, 0xBE>>
   let assert Ok(h) = handle.open(p, handle.WriteOnly)
   let assert Ok(_) = handle.write_bits(h, data)
@@ -664,7 +665,7 @@ pub fn handle_bits_roundtrip_test() {
 // handle.with — resource-bracket pattern
 
 pub fn handle_with_read_test() {
-  let p = "_test_handle_with_read.txt"
+  let p = tmp("_test_handle_with_read.txt")
   let assert Ok(_) = fio.write(p, "bracket content")
   // handle is always closed even if read_all returns Error
   let result = handle.with(p, handle.ReadOnly, fn(h) { handle.read_all(h) })
@@ -673,7 +674,7 @@ pub fn handle_with_read_test() {
 }
 
 pub fn handle_with_write_test() {
-  let p = "_test_handle_with_write.txt"
+  let p = tmp("_test_handle_with_write.txt")
   let result =
     handle.with(p, handle.WriteOnly, fn(h) { handle.write(h, "via bracket") })
   result |> should.equal(Ok(Nil))
@@ -683,7 +684,7 @@ pub fn handle_with_write_test() {
 
 pub fn handle_with_use_syntax_test() {
   // Demonstrates idiomatic use-syntax with handle.with
-  let p = "_test_handle_with_use.txt"
+  let p = tmp("_test_handle_with_use.txt")
   let assert Ok(_) = fio.write(p, "use syntax")
   let read_result = {
     use h <- handle.with(p, handle.ReadOnly)
@@ -708,7 +709,7 @@ pub fn handle_with_close_on_error_test() {
 // handle.seek / handle.tell
 
 pub fn handle_seek_rejects_negative_position_test() {
-  let p = "_test_seek_negative.txt"
+  let p = tmp("_test_seek_negative.txt")
   let assert Ok(_) = fio.write(p, "abc")
   let assert Ok(h) = handle.open(p, handle.ReadOnly)
   handle.seek(h, -1) |> should.equal(Error(Einval))
@@ -718,7 +719,7 @@ pub fn handle_seek_rejects_negative_position_test() {
 }
 
 pub fn handle_seek_rewind_test() {
-  let p = "_test_seek_rewind.txt"
+  let p = tmp("_test_seek_rewind.txt")
   let assert Ok(_) = fio.write(p, "abcdefgh")
   let assert Ok(h) = handle.open(p, handle.ReadOnly)
   // Read first 4 bytes, then rewind to 0 and re-read
@@ -732,7 +733,7 @@ pub fn handle_seek_rewind_test() {
 }
 
 pub fn handle_seek_mid_test() {
-  let p = "_test_seek_mid.txt"
+  let p = tmp("_test_seek_mid.txt")
   let assert Ok(_) = fio.write(p, "abcdefgh")
   let assert Ok(h) = handle.open(p, handle.ReadOnly)
   // Jump directly to byte 4 and read the second half
@@ -744,7 +745,7 @@ pub fn handle_seek_mid_test() {
 }
 
 pub fn handle_tell_test() {
-  let p = "_test_tell.txt"
+  let p = tmp("_test_tell.txt")
   let assert Ok(_) = fio.write(p, "abcdefgh")
   let assert Ok(h) = handle.open(p, handle.ReadOnly)
   // Position at open is 0
@@ -764,7 +765,7 @@ pub fn handle_tell_test() {
 // ============================================================================
 
 pub fn ensure_file_creates_when_missing_test() {
-  let p = "_test_ensure_file_new.txt"
+  let p = tmp("_test_ensure_file_new.txt")
   let assert False = fio.exists(p)
   let assert Ok(Nil) = fio.ensure_file(p)
   fio.exists(p) |> should.equal(True)
@@ -773,7 +774,7 @@ pub fn ensure_file_creates_when_missing_test() {
 }
 
 pub fn ensure_file_noop_when_exists_test() {
-  let p = "_test_ensure_file_existing.txt"
+  let p = tmp("_test_ensure_file_existing.txt")
   let assert Ok(_) = fio.write(p, "preserve me")
   let assert Ok(Nil) = fio.ensure_file(p)
   fio.read(p) |> should.equal(Ok("preserve me"))
@@ -785,8 +786,8 @@ pub fn ensure_file_noop_when_exists_test() {
 // ============================================================================
 
 pub fn copy_if_newer_copies_when_dest_missing_test() {
-  let src = "_test_cin_src.txt"
-  let dest = "_test_cin_dest.txt"
+  let src = tmp("_test_cin_src.txt")
+  let dest = tmp("_test_cin_dest.txt")
   let assert Ok(_) = fio.write(src, "source")
   let assert False = fio.exists(dest)
   fio.copy_if_newer(src, dest) |> should.equal(Ok(True))
@@ -796,8 +797,8 @@ pub fn copy_if_newer_copies_when_dest_missing_test() {
 }
 
 pub fn copy_if_newer_no_error_when_same_mtime_test() {
-  let src = "_test_cin_same_src.txt"
-  let dest = "_test_cin_same_dest.txt"
+  let src = tmp("_test_cin_same_src.txt")
+  let dest = tmp("_test_cin_same_dest.txt")
   let assert Ok(_) = fio.write(src, "original")
   let assert Ok(_) = fio.write(dest, "destination")
   let assert Ok(_) = fio.touch(dest)
@@ -814,7 +815,7 @@ pub fn copy_if_newer_no_error_when_same_mtime_test() {
 // ============================================================================
 
 pub fn read_fold_counts_bytes_test() {
-  let p = "_test_read_fold.bin"
+  let p = tmp("_test_read_fold.bin")
   let assert Ok(_) = fio.write_bits(p, <<0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11>>)
   let result =
     fio.read_fold(p, 4, 0, fn(acc, chunk) { acc + bit_array.byte_size(chunk) })
@@ -823,7 +824,7 @@ pub fn read_fold_counts_bytes_test() {
 }
 
 pub fn read_fold_rejects_non_positive_chunk_size_test() {
-  let p = "_test_read_fold_zero.txt"
+  let p = tmp("_test_read_fold_zero.txt")
   let assert Ok(_) = fio.write(p, "abc")
   fio.read_fold(p, 0, 0, fn(n, _) { n + 1 }) |> should.equal(Error(Einval))
   fio.read_fold(p, -1, 0, fn(n, _) { n + 1 }) |> should.equal(Error(Einval))
@@ -831,7 +832,7 @@ pub fn read_fold_rejects_non_positive_chunk_size_test() {
 }
 
 pub fn read_fold_collects_chunks_test() {
-  let p = "_test_read_fold_collect.txt"
+  let p = tmp("_test_read_fold_collect.txt")
   let assert Ok(_) = fio.write(p, "abcdefgh")
   let result = fio.read_fold(p, 2, [], fn(acc, chunk) { [chunk, ..acc] })
   case result {
@@ -846,7 +847,7 @@ pub fn read_fold_collects_chunks_test() {
 // ============================================================================
 
 pub fn handle_fold_chunks_test() {
-  let p = "_test_fold_chunks.bin"
+  let p = tmp("_test_fold_chunks.bin")
   let assert Ok(_) = fio.write_bits(p, <<10, 20, 30, 40, 50, 60>>)
   let assert Ok(h) = handle.open(p, handle.ReadOnly)
   let result =
@@ -863,7 +864,7 @@ pub fn handle_fold_chunks_test() {
 // ============================================================================
 
 pub fn json_read_json_ok_test() {
-  let p = "_test_json_read.json"
+  let p = tmp("_test_json_read.json")
   let assert Ok(_) = fio.write(p, "{\"key\":\"value\"}")
   let result = fjson.read_json(p, fn(s) { Ok(s) })
   result |> should.equal(Ok("{\"key\":\"value\"}"))
@@ -879,7 +880,7 @@ pub fn json_read_json_io_error_test() {
 }
 
 pub fn json_read_json_parse_error_test() {
-  let p = "_test_json_parse_err.json"
+  let p = tmp("_test_json_parse_err.json")
   let assert Ok(_) = fio.write(p, "not json")
   let result = fjson.read_json(p, fn(_s) { Error("invalid json") })
   case result {
@@ -890,7 +891,7 @@ pub fn json_read_json_parse_error_test() {
 }
 
 pub fn json_write_json_atomic_test() {
-  let p = "_test_json_write_atomic.json"
+  let p = tmp("_test_json_write_atomic.json")
   let assert Ok(_) =
     fjson.write_json_atomic(p, "hello", fn(s) { "\"" <> s <> "\"" })
   fio.read(p) |> should.equal(Ok("\"hello\""))
@@ -902,9 +903,9 @@ pub fn json_write_json_atomic_test() {
 // ============================================================================
 
 pub fn observer_trace_ok_test() {
-  let p = "_test_observer_trace.txt"
+  let p = tmp("_test_observer_trace.txt")
   let assert Ok(_) = fio.write(p, "observed")
-  let seen = "_test_observer_flag.txt"
+  let seen = tmp("_test_observer_flag.txt")
   fio.read(p)
   |> observer.trace("read", p, fn(event) {
     case event.outcome {
@@ -922,7 +923,7 @@ pub fn observer_trace_ok_test() {
 }
 
 pub fn observer_trace_error_propagates_test() {
-  let flag = "_test_observer_err_flag.txt"
+  let flag = tmp("_test_observer_err_flag.txt")
   fio.read("_nonexistent_observer_test.txt")
   |> observer.trace("read", "_nonexistent_observer_test.txt", fn(event) {
     case event.outcome {
@@ -939,9 +940,9 @@ pub fn observer_trace_error_propagates_test() {
 }
 
 pub fn observer_emit_with_bytes_test() {
-  let p = "_test_observer_bytes.bin"
+  let p = tmp("_test_observer_bytes.bin")
   let assert Ok(_) = fio.write_bits(p, <<1, 2, 3, 4>>)
-  let recorded = "_test_observer_bytes_flag.txt"
+  let recorded = tmp("_test_observer_bytes_flag.txt")
   fio.read_bits(p)
   |> observer.emit("read_bits", p, option.Some(4), fn(event) {
     case event.bytes {
@@ -959,9 +960,9 @@ pub fn observer_emit_with_bytes_test() {
 }
 
 pub fn observer_trace_bytes_infers_size_test() {
-  let p = "_test_observer_trace_bytes.bin"
+  let p = tmp("_test_observer_trace_bytes.bin")
   let assert Ok(_) = fio.write_bits(p, <<10, 20, 30>>)
-  let recorded = "_test_obs_tb_flag.txt"
+  let recorded = tmp("_test_obs_tb_flag.txt")
   fio.read_bits(p)
   |> observer.trace_bytes("read_bits", p, fn(event) {
     case event.bytes {
@@ -1004,8 +1005,8 @@ pub fn observer_format_error_with_bytes_test() {
 }
 
 pub fn observer_fan_out_test() {
-  let flag1 = "_test_fanout_1.txt"
-  let flag2 = "_test_fanout_2.txt"
+  let flag1 = tmp("_test_fanout_1.txt")
+  let flag2 = tmp("_test_fanout_2.txt")
   let sink1 = fn(_e: observer.Event) {
     let assert Ok(_) = fio.write(flag1, "s1")
     Nil
@@ -1015,22 +1016,22 @@ pub fn observer_fan_out_test() {
     Nil
   }
   let combined = observer.fan_out(sink1, sink2)
-  fio.write("_test_fanout_src.txt", "x")
-  |> observer.trace("write", "_test_fanout_src.txt", combined)
+  fio.write(tmp("_test_fanout_src.txt"), "x")
+  |> observer.trace("write", tmp("_test_fanout_src.txt"), combined)
   |> should.equal(Ok(Nil))
   fio.read(flag1) |> should.equal(Ok("s1"))
   fio.read(flag2) |> should.equal(Ok("s2"))
   let assert Ok(_) = fio.delete(flag1)
   let assert Ok(_) = fio.delete(flag2)
-  let assert Ok(_) = fio.delete("_test_fanout_src.txt")
+  let assert Ok(_) = fio.delete(tmp("_test_fanout_src.txt"))
 }
 
 pub fn observer_noop_sink_test() {
   // noop_sink must not raise or alter the result
-  fio.write("_test_noop_sink.txt", "data")
-  |> observer.trace("write", "_test_noop_sink.txt", observer.noop_sink)
+  fio.write(tmp("_test_noop_sink.txt"), "data")
+  |> observer.trace("write", tmp("_test_noop_sink.txt"), observer.noop_sink)
   |> should.equal(Ok(Nil))
-  let assert Ok(_) = fio.delete("_test_noop_sink.txt")
+  let assert Ok(_) = fio.delete(tmp("_test_noop_sink.txt"))
 }
 
 // ============================================================================
@@ -1053,7 +1054,7 @@ pub fn error_describe_unknown_no_context_test() {
 // ============================================================================
 
 pub fn with_opened_test() {
-  let p = "_test_with_opened.txt"
+  let p = tmp("_test_with_opened.txt")
   let assert Ok(_) = fio.write(p, "context")
   let res = fio.with_opened(p, handle.ReadOnly, fn(h) { handle.read_all(h) })
   res |> should.equal(Ok("context"))
@@ -1061,7 +1062,7 @@ pub fn with_opened_test() {
 }
 
 pub fn with_writer_test() {
-  let p = "_test_with_writer.txt"
+  let p = tmp("_test_with_writer.txt")
   let res = fio.with_writer(p, fn(h) { handle.write(h, "written") })
   res |> should.equal(Ok(Nil))
   fio.read(p) |> should.equal(Ok("written"))
@@ -1073,8 +1074,8 @@ pub fn with_writer_test() {
 // ============================================================================
 
 pub fn write_new_does_not_follow_dangling_symlink_test() {
-  let link = "_test_write_new_link"
-  let target = "_test_write_new_target"
+  let link = tmp("_test_write_new_link")
+  let target = tmp("_test_write_new_target")
   let _ = fio.delete(link)
   let _ = fio.delete(target)
   let assert Ok(_) = fio.create_symlink(target:, link:)
@@ -1087,7 +1088,7 @@ pub fn write_new_does_not_follow_dangling_symlink_test() {
 }
 
 pub fn write_new_ok_test() {
-  let p = "_test_write_new_ok.txt"
+  let p = tmp("_test_write_new_ok.txt")
   let assert False = fio.exists(p)
   let res = fio.write_new(p, "new content")
   res |> should.equal(Ok(Nil))
@@ -1096,7 +1097,7 @@ pub fn write_new_ok_test() {
 }
 
 pub fn write_new_exists_error_test() {
-  let p = "_test_write_new_err.txt"
+  let p = tmp("_test_write_new_err.txt")
   let assert Ok(_) = fio.write(p, "existing")
   let res = fio.write_new(p, "new content")
   res |> should.equal(Error(error.Eexist))
@@ -1105,7 +1106,7 @@ pub fn write_new_exists_error_test() {
 }
 
 pub fn write_if_changed_test() {
-  let p = "_test_if_changed.txt"
+  let p = tmp("_test_if_changed.txt")
   let assert Ok(True) = fio.write_if_changed(p, "first")
   let assert Ok(False) = fio.write_if_changed(p, "first")
   let assert Ok(True) = fio.write_if_changed(p, "second")
@@ -1114,7 +1115,7 @@ pub fn write_if_changed_test() {
 }
 
 pub fn read_lines_write_lines_test() {
-  let p = "_test_lines.txt"
+  let p = tmp("_test_lines.txt")
   let lines = ["hello", "world", "gleam"]
   let assert Ok(_) = fio.write_lines(p, lines)
   fio.read_lines(p) |> should.equal(Ok(lines))
@@ -1122,14 +1123,14 @@ pub fn read_lines_write_lines_test() {
 }
 
 pub fn read_lines_crlf_test() {
-  let p = "_test_lines_crlf.txt"
+  let p = tmp("_test_lines_crlf.txt")
   let assert Ok(_) = fio.write_bits(p, <<"hello\r\nworld\r\nglea m":utf8>>)
   fio.read_lines(p) |> should.equal(Ok(["hello", "world", "glea m"]))
   let assert Ok(_) = fio.delete(p)
 }
 
 pub fn read_lines_mixed_endings_test() {
-  let p = "_test_lines_mixed.txt"
+  let p = tmp("_test_lines_mixed.txt")
   let assert Ok(_) = fio.write_bits(p, <<"a\r\nb\nc":utf8>>)
   fio.read_lines(p) |> should.equal(Ok(["a", "b", "c"]))
   let assert Ok(_) = fio.delete(p)
@@ -1140,7 +1141,7 @@ pub fn read_lines_mixed_endings_test() {
 // ============================================================================
 
 pub fn atomic_helper_test() {
-  let p = "_test_atomic_helper.txt"
+  let p = tmp("_test_atomic_helper.txt")
   let res = fio.atomic(p, fn(tmp) { fio.write(tmp, "atomic") })
   res |> should.equal(Ok(Nil))
   fio.read(p) |> should.equal(Ok("atomic"))
@@ -1159,7 +1160,7 @@ pub fn atomic_helper_test() {
 
 pub fn atomic_tmp_in_same_dir_test() {
   // tmp file must land in the same directory as the target, not cwd
-  let dir = "_test_atomic_dir"
+  let dir = tmp("_test_atomic_dir")
   let p = dir <> "/target.txt"
   let assert Ok(_) = fio.create_directory(dir)
   let assert Ok(_) =
@@ -1174,7 +1175,7 @@ pub fn atomic_tmp_in_same_dir_test() {
 
 pub fn atomic_tmp_prefix_test() {
   // tmp file must use .__fio_tmp_ prefix (consistent with write_atomic)
-  let p = "_test_atomic_prefix.txt"
+  let p = tmp("_test_atomic_prefix.txt")
   let assert Ok(_) =
     fio.atomic(p, fn(tmp) {
       string.contains(tmp, ".__fio_tmp_") |> should.equal(True)
@@ -1196,7 +1197,7 @@ pub fn explain_test() {
 // ============================================================================
 
 pub fn stream_bytes_test() {
-  let p = "_test_stream_bytes.txt"
+  let p = tmp("_test_stream_bytes.txt")
   let assert Ok(_) = fio.write_bits(p, <<"hello":utf8>>)
 
   let assert Ok(chunks) = fio.stream_bytes(p)
@@ -1209,7 +1210,7 @@ pub fn stream_bytes_test() {
 }
 
 pub fn stream_keeps_char_split_across_chunks_test() {
-  let p = "_test_stream_split.txt"
+  let p = tmp("_test_stream_split.txt")
   let content =
     string.repeat("a", 65_535)
     <> "é"
@@ -1224,14 +1225,14 @@ pub fn stream_keeps_char_split_across_chunks_test() {
 }
 
 pub fn stream_rejects_truncated_char_test() {
-  let p = "_test_stream_truncated.txt"
+  let p = tmp("_test_stream_truncated.txt")
   let assert Ok(_) = fio.write_bits(p, <<"ab":utf8, 0xC3>>)
   fio.stream(p) |> should.equal(Error(NotUtf8(p)))
   let assert Ok(_) = fio.delete(p)
 }
 
 pub fn stream_test() {
-  let p = "_test_stream.txt"
+  let p = tmp("_test_stream.txt")
   let assert Ok(_) = fio.write(p, "hello")
 
   let assert Ok(strings) = fio.stream(p)

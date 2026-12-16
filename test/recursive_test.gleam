@@ -1,6 +1,7 @@
 import fio
 import fio/error
 import fio/path
+import fio_test_support.{tmp}
 import gleam/list
 import gleeunit/should
 
@@ -9,7 +10,7 @@ import gleeunit/should
 // ============================================================================
 
 pub fn recursive_list_test() {
-  let root = "_test_recursive_list"
+  let root = tmp("_test_recursive_list")
   let _ = fio.delete_all(root)
   let assert Ok(Nil) = fio.create_directory(root)
   let assert Ok(Nil) = fio.create_directory(path.join(root, "a"))
@@ -26,8 +27,8 @@ pub fn recursive_list_test() {
 }
 
 pub fn recursive_copy_test() {
-  let src = "_test_copy_src"
-  let dest = "_test_copy_dest"
+  let src = tmp("_test_copy_src")
+  let dest = tmp("_test_copy_dest")
   let _ = fio.delete_all(src)
   let _ = fio.delete_all(dest)
 
@@ -55,7 +56,7 @@ pub fn recursive_copy_test() {
 
 pub fn symlink_loop_test() {
   // create a circular symlink a -> root
-  let root = "_test_loop"
+  let root = tmp("_test_loop")
   let _ = fio.delete_all(root)
   let assert Ok(Nil) = fio.create_directory(root)
   let dir1 = root <> "/a"
@@ -79,7 +80,7 @@ pub fn symlink_loop_test() {
 pub fn list_recursive_loop_detection_dev_inode_test() {
   // Ensure list_recursive relies on the (dev,inode) key and not just a path string.
   // This only works on platforms where `dev` is non-zero.
-  let root = "_test_loop_dev"
+  let root = tmp("_test_loop_dev")
   let _ = fio.delete_all(root)
   let assert Ok(Nil) = fio.create_directory(root)
   let dir1 = root <> "/a"
@@ -116,8 +117,8 @@ pub fn list_recursive_loop_detection_dev_inode_test() {
 
 pub fn delete_recursive_symlink_safe_test() {
   // Ensure delete_all doesn't follow a symlink to an external directory.
-  let root = "_test_delete_symlink_root"
-  let external = "_test_delete_symlink_external"
+  let root = tmp("_test_delete_symlink_root")
+  let external = tmp("_test_delete_symlink_external")
   let _ = fio.delete_all(root)
   let _ = fio.delete_all(external)
   let assert Ok(Nil) = fio.create_directory(root)
@@ -140,7 +141,7 @@ pub fn delete_recursive_symlink_safe_test() {
 }
 
 pub fn enotempty_test() {
-  let p = "_test_enotempty_dir"
+  let p = tmp("_test_enotempty_dir")
   let _ = fio.delete_all(p)
   let assert Ok(Nil) = fio.create_directory(p)
   let assert Ok(Nil) = fio.write(path.join(p, "file"), "")
@@ -151,7 +152,7 @@ pub fn enotempty_test() {
 }
 
 pub fn list_recursive_lists_dangling_symlink_test() {
-  let root = "_test_list_dangling"
+  let root = tmp("_test_list_dangling")
   let _ = fio.delete_all(root)
   let assert Ok(Nil) = fio.create_directory(root)
   let assert Ok(Nil) =
@@ -163,8 +164,8 @@ pub fn list_recursive_lists_dangling_symlink_test() {
 }
 
 pub fn copy_directory_keeps_dangling_symlink_test() {
-  let src = "_test_copy_dangling_src"
-  let dest = "_test_copy_dangling_dest"
+  let src = tmp("_test_copy_dangling_src")
+  let dest = tmp("_test_copy_dangling_dest")
   let _ = fio.delete_all(src)
   let _ = fio.delete_all(dest)
   let assert Ok(Nil) = fio.create_directory(src)
@@ -179,7 +180,7 @@ pub fn copy_directory_keeps_dangling_symlink_test() {
 }
 
 pub fn copy_directory_into_itself_test() {
-  let src = "_test_copy_into_self"
+  let src = tmp("_test_copy_into_self")
   let dest = path.join(src, "backup")
   let _ = fio.delete_all(src)
   let assert Ok(Nil) = fio.create_directory(src)
