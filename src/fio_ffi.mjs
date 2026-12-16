@@ -391,23 +391,7 @@ function writeAtomic(filePath, data) {
       });
     }
   }
-  syncDirectory(path.dirname(filePath));
   return new Ok(undefined);
-}
-
-// Flushes the directory so the rename itself survives a power loss.
-// Best effort: Windows cannot open a directory.
-function syncDirectory(dir) {
-  let fd;
-  try {
-    fd = fs.openSync(dir, "r");
-    fs.fsyncSync(fd);
-  } catch (_) {
-  } finally {
-    if (fd !== undefined) {
-      try { fs.closeSync(fd); } catch (_) { }
-    }
-  }
 }
 
 // Flushes to disk before the rename, so a crash cannot leave the target

@@ -46,9 +46,6 @@ pub fn append_bits(path: String, content: BitArray) -> Result(Nil, FioError) {
 /// Write UTF-8 text atomically: writes to a sibling temp file, then renames
 /// it into place with a single `rename(2)` syscall.
 /// Readers never observe partial content. Returns `AtomicFailed` on error.
-/// The data is flushed to disk before the rename. On JavaScript the rename
-/// is flushed too; on Erlang a power loss right after it may keep the old
-/// content.
 pub fn write_atomic(path: String, content: String) -> Result(Nil, FioError) {
   internal.write_atomic(path, content)
 }
