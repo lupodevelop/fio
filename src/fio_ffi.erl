@@ -4,6 +4,7 @@
     read_file_bits/1,
     write_file/2,
     write_file_bits/2,
+    write_file_new/2,
     append_file/2,
     append_file_bits/2,
     delete_file/1,
@@ -70,6 +71,7 @@ map_error(Reason) ->
         enosys -> {error, enosys};
         enotblk -> {error, enotblk};
         enotdir -> {error, enotdir};
+        enotempty -> {error, enotempty};
         enotsup -> {error, enotsup};
         enxio -> {error, enxio};
         eoverflow -> {error, eoverflow};
@@ -117,25 +119,45 @@ write_file_bits(Path, Content) ->
         {error, Reason} -> map_error(Reason)
     end.
 
-%% Atomic write: write to a sibling temp file, then rename(2).
+%% exclusive maps to O_EXCL: fails with eexist if Path exists, even as a
+%% dangling symlink.
+write_file_new(Path, Content) ->
+    case file:write_file(Path, Content, [exclusive]) of
+        ok -> {ok, nil};
+        {error, Reason} -> map_error(Reason)
+    end.
+
+%% Atomic write: write to a sibling temp file, copy the permissions of the
+%% file it replaces, then rename(2).
 %% The temp lives in the same directory (same fs mount) so rename(2)
-%% is guaranteed to be atomic on POSIX. The unique suffix prevents
-%% collisions under concurrent writers.
+%% is atomic on POSIX.
 write_file_atomic(Path, Content) ->
-    Dir = filename:dirname(Path),
-    Unique = integer_to_binary(erlang:unique_integer([positive, monotonic])),
-    TmpPath = filename:join(Dir, <<".__fio_tmp_", Unique/binary>>),
-    case file:write_file(TmpPath, Content) of
-        ok ->
-            case file:rename(TmpPath, Path) of
-                ok ->
-                    {ok, nil};
-                {error, Reason} ->
-                    _ = file:delete(TmpPath), % Best-effort cleanup upon rename failure
-                    {error, {atomic_failed, <<"rename">>, atom_to_binary(Reason, utf8)}}
-            end;
+    TmpPath = filename:join(filename:dirname(Path), unique_name(<<".__fio_tmp_">>)),
+    run_atomic([
+        {<<"write_temp">>, fun() -> file:write_file(TmpPath, Content) end},
+        {<<"chmod">>, fun() -> keep_mode(Path, TmpPath) end},
+        {<<"rename">>, fun() -> file:rename(TmpPath, Path) end}
+    ], TmpPath).
+
+%% Runs each step in order; on the first failure removes the temp file and
+%% names the failed step.
+run_atomic([], _TmpPath) ->
+    {ok, nil};
+run_atomic([{Op, Step} | Rest], TmpPath) ->
+    case Step() of
+        ok -> run_atomic(Rest, TmpPath);
         {error, Reason} ->
-            {error, {atomic_failed, <<"write_temp">>, atom_to_binary(Reason, utf8)}}
+            _ = file:delete(TmpPath),
+            {error, {atomic_failed, Op, atom_to_binary(Reason, utf8)}}
+    end.
+
+%% Gives the temp file the permissions of the file it replaces, if any.
+keep_mode(Path, TmpPath) ->
+    case file:read_file_info(Path) of
+        {ok, {file_info, _, _, _, _, _, _, Mode, _, _, _, _, _, _}} ->
+            file:change_mode(TmpPath, Mode band 8#7777);
+        {error, enoent} -> ok;
+        {error, _} = Error -> Error
     end.
 
 write_file_bits_atomic(Path, Content) ->
@@ -164,6 +186,8 @@ delete_file(Path) ->
 delete_directory(Path) ->
     case file:del_dir(Path) of
         ok -> {ok, nil};
+        %% del_dir reports a non-empty directory as eexist.
+        {error, eexist} -> {error, enotempty};
         {error, Reason} -> map_error(Reason)
     end.
 
@@ -187,7 +211,6 @@ delete_directory_recursive(Path) ->
                 {error, Reason} -> map_error(Reason)
             end;
         {ok, _} ->
-            %% Not a directory (regular file, device, etc.)
             delete_file(Path);
         {error, enoent} ->
             {ok, nil};
@@ -328,9 +351,10 @@ get_tmp_dir() ->
     end,
     unicode:characters_to_binary(Dir).
 
+%% Random, not a counter: other VMs and processes share the temp directory.
 unique_name(Prefix) ->
-    Unique = integer_to_binary(erlang:unique_integer([positive, monotonic])),
-    <<Prefix/binary, Unique/binary>>.
+    Random = binary:encode_hex(crypto:strong_rand_bytes(8)),
+    <<Prefix/binary, Random/binary>>.
 
 %% --- Touch & Link reading ---
 
@@ -343,7 +367,8 @@ touch(Path) ->
                 {error, Reason} -> map_error(Reason)
             end;
         {error, enoent} ->
-            case file:write_file(Path, <<>>) of
+            %% append creates the file without truncating one made meanwhile.
+            case file:write_file(Path, <<>>, [append]) of
                 ok -> {ok, nil};
                 {error, Reason} -> map_error(Reason)
             end;
@@ -356,12 +381,20 @@ read_link(Path) ->
         {error, Reason} -> map_error(Reason)
     end.
 
+%% Hashes the file in 64 KiB reads instead of loading it whole.
 checksum(Path, Algo) ->
-    case file:read_file(Path) of
-        {ok, Bin} ->
-            AlgoAtom = hash_algorithm(Algo),
-            Hash = crypto:hash(AlgoAtom, Bin),
-            {ok, bin_to_hex(Hash)};
+    case file:open(Path, [read, raw, binary]) of
+        {ok, Fd} ->
+            Result = hash_file(Fd, crypto:hash_init(hash_algorithm(Algo))),
+            _ = file:close(Fd),
+            Result;
+        {error, Reason} -> map_error(Reason)
+    end.
+
+hash_file(Fd, State) ->
+    case file:read(Fd, 65536) of
+        {ok, Data} -> hash_file(Fd, crypto:hash_update(State, Data));
+        eof -> {ok, string:lowercase(binary:encode_hex(crypto:hash_final(State)))};
         {error, Reason} -> map_error(Reason)
     end.
 
@@ -369,9 +402,6 @@ hash_algorithm(<<"sha256">>) -> sha256;
 hash_algorithm(<<"sha512">>) -> sha512;
 hash_algorithm(<<"md5">>)    -> md5;
 hash_algorithm(_)            -> erlang:error(badarg).
-
-bin_to_hex(Bin) ->
-    list_to_binary([io_lib:format("~2.16.0b", [X]) || X <- binary_to_list(Bin)]).
 
 %% --- File Handles ---
 %%
@@ -418,15 +448,12 @@ write_handle_bits(Fd, Content) ->
         {error, Reason} -> map_error(Reason)
     end.
 
-%% Move the file cursor to an absolute byte offset from the start of the file.
-%% Uses file:position/2 which maps directly to lseek(2) on POSIX systems.
 seek_handle(Fd, Position) ->
     case file:position(Fd, {bof, Position}) of
         {ok, _NewPos}   -> {ok, nil};
         {error, Reason} -> map_error(Reason)
     end.
 
-%% Return the current byte offset of the file cursor.
 tell_handle(Fd) ->
     case file:position(Fd, cur) of
         {ok, Pos}       -> {ok, Pos};

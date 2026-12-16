@@ -20,10 +20,6 @@
 import fio
 import fio/error.{type FioError}
 
-// ---------------------------------------------------------------------------
-// Error type
-// ---------------------------------------------------------------------------
-
 /// Error returned by `read_json` when either the file I/O fails or the
 /// caller-supplied decoder rejects the content.
 pub type JsonError(decode_err) {
@@ -32,10 +28,6 @@ pub type JsonError(decode_err) {
   /// The file was read successfully but the decoder rejected the content.
   ParseError(error: decode_err)
 }
-
-// ---------------------------------------------------------------------------
-// API
-// ---------------------------------------------------------------------------
 
 /// Read a file and decode its content with `decoder`.
 ///

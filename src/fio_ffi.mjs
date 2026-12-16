@@ -14,7 +14,10 @@ function mapError(error) {
     case "EACCES": return new Error({ type: "eacces" });
     case "EAGAIN": return new Error({ type: "eagain" });
     case "EBADF": return new Error({ type: "ebadf" });
+    case "EBADMSG": return new Error({ type: "ebadmsg" });
     case "EBUSY": return new Error({ type: "ebusy" });
+    case "EDEADLK": return new Error({ type: "edeadlk" });
+    case "EDQUOT": return new Error({ type: "edquot" });
     case "EEXIST": return new Error({ type: "eexist" });
     case "EFAULT": return new Error({ type: "efault" });
     case "EFBIG": return new Error({ type: "efbig" });
@@ -32,6 +35,7 @@ function mapError(error) {
     case "ENOMEM": return new Error({ type: "enomem" });
     case "ENOSPC": return new Error({ type: "enospc" });
     case "ENOSYS": return new Error({ type: "enosys" });
+    case "ENOTBLK": return new Error({ type: "enotblk" });
     case "ENOTDIR": return new Error({ type: "enotdir" });
     case "ENOTSUP": return new Error({ type: "enotsup" });
     case "ENOTEMPTY": return new Error({ type: "enotempty" });
@@ -86,6 +90,17 @@ export function write_file(filePath, content) {
 export function write_file_bits(filePath, bits) {
   try {
     fs.writeFileSync(filePath, fromBitArray(bits));
+    return new Ok(undefined);
+  } catch (error) {
+    return mapError(error);
+  }
+}
+
+// "wx" maps to O_EXCL: fails with EEXIST if the path exists, even as a
+// dangling symlink.
+export function write_file_new(filePath, content) {
+  try {
+    fs.writeFileSync(filePath, content, { encoding: "utf8", flag: "wx" });
     return new Ok(undefined);
   } catch (error) {
     return mapError(error);
@@ -297,7 +312,7 @@ export function get_tmp_dir() {
 }
 
 export function unique_name(prefix) {
-  return prefix + Date.now() + Math.random().toString(36).slice(2);
+  return prefix + crypto.randomBytes(8).toString("hex");
 }
 
 // --- Touch & Link reading ---
@@ -309,7 +324,8 @@ export function touch(filePath) {
       fs.utimesSync(filePath, now, now);
     } catch (e) {
       if (e.code === "ENOENT") {
-        fs.writeFileSync(filePath, "");
+        // "a" creates the file without truncating one made meanwhile.
+        fs.appendFileSync(filePath, "");
       } else {
         throw e;
       }
@@ -329,76 +345,72 @@ export function read_link(filePath) {
   }
 }
 
+// Hashes the file in 64 KiB reads instead of loading it whole.
 export function checksum(filePath, algo) {
+  let fd;
   try {
+    fd = fs.openSync(filePath, "r");
     const hash = crypto.createHash(algo);
-    const buf = fs.readFileSync(filePath);
-    hash.update(buf);
+    const buf = Buffer.alloc(65536);
+    let bytesRead;
+    while ((bytesRead = fs.readSync(fd, buf, 0, buf.length, null)) > 0) {
+      hash.update(buf.subarray(0, bytesRead));
+    }
     return new Ok(hash.digest("hex"));
   } catch (error) {
     return mapError(error);
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch (_) { }
+    }
   }
 }
 
 // --- Atomic Write ---
 
-// Writes `content` to a sibling temp file in the same directory, then
-// calls fs.renameSync which is atomic on POSIX (same mount point).
-// If anything fails the temp file is cleaned up before returning Error.
-export function write_file_atomic(filePath, content) {
-  const dir = path.dirname(filePath);
-  const tmpPath = path.join(
-    dir,
-    `.__fio_tmp_${Date.now()}_${Math.random().toString(36).slice(2)}`
-  );
-  try {
-    fs.writeFileSync(tmpPath, content, "utf8");
+// Writes `data` to a sibling temp file in the same directory, gives it the
+// permissions of the file it replaces, then calls fs.renameSync, which is
+// atomic on POSIX (same mount point). On failure the temp file is removed
+// and the failed step is named.
+function writeAtomic(filePath, data) {
+  const tmpPath = path.join(path.dirname(filePath), unique_name(".__fio_tmp_"));
+  const steps = [
+    ["write_temp", () => fs.writeFileSync(tmpPath, data)],
+    ["chmod", () => keepMode(filePath, tmpPath)],
+    ["rename", () => fs.renameSync(tmpPath, filePath)],
+  ];
+  for (const [operation, step] of steps) {
     try {
-      fs.renameSync(tmpPath, filePath);
-      return new Ok(undefined);
-    } catch (renameErr) {
+      step();
+    } catch (error) {
       try { fs.unlinkSync(tmpPath); } catch (_) { }
       return new Error({
         type: "atomic_failed",
-        operation: "rename",
-        reason: String(renameErr.message),
+        operation,
+        reason: String(error.message),
       });
     }
-  } catch (writeErr) {
-    return new Error({
-      type: "atomic_failed",
-      operation: "write_temp",
-      reason: String(writeErr.message),
-    });
   }
+  return new Ok(undefined);
+}
+
+function keepMode(filePath, tmpPath) {
+  let mode;
+  try {
+    mode = fs.statSync(filePath).mode;
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  fs.chmodSync(tmpPath, mode & 0o7777);
+}
+
+export function write_file_atomic(filePath, content) {
+  return writeAtomic(filePath, content);
 }
 
 export function write_file_bits_atomic(filePath, bits) {
-  const dir = path.dirname(filePath);
-  const tmpPath = path.join(
-    dir,
-    `.__fio_tmp_${Date.now()}_${Math.random().toString(36).slice(2)}`
-  );
-  try {
-    fs.writeFileSync(tmpPath, fromBitArray(bits));
-    try {
-      fs.renameSync(tmpPath, filePath);
-      return new Ok(undefined);
-    } catch (renameErr) {
-      try { fs.unlinkSync(tmpPath); } catch (_) { }
-      return new Error({
-        type: "atomic_failed",
-        operation: "rename",
-        reason: String(renameErr.message),
-      });
-    }
-  } catch (writeErr) {
-    return new Error({
-      type: "atomic_failed",
-      operation: "write_temp",
-      reason: String(writeErr.message),
-    });
-  }
+  return writeAtomic(filePath, fromBitArray(bits));
 }
 
 // --- File Handles ---
@@ -451,8 +463,6 @@ export function read_chunk(handle, size) {
 
 export function write_handle(handle, content) {
   try {
-    // In append mode always use null so the OS forces writes to EOF,
-    // regardless of our tracked `pos`. Explicit position ignores 'a' flag.
     const position = handle.isAppend ? null : handle.pos;
     const bytesWritten = fs.writeSync(handle.fd, content, position, "utf8");
     handle.pos += bytesWritten;
@@ -475,8 +485,6 @@ export function write_handle_bits(handle, bits) {
 }
 
 export function seek_handle(handle, position) {
-  // No OS call needed: update our tracked position.
-  // In append mode seek affects read_chunk but writes still go to EOF.
   handle.pos = position;
   return new Ok(undefined);
 }
@@ -506,14 +514,11 @@ function toBitArray(buffer) {
 }
 
 function fromBitArray(bitArray) {
-  // Optimization: if the bit array is byte-aligned (offset 0 and integral bytes),
-  // we can use the raw buffer directly. Buffer.from(Uint8Array) in Node.js is 
-  // highly optimized.
   if (bitArray.bitOffset === 0 && bitArray.bitSize % 8 === 0) {
     return Buffer.from(bitArray.rawBuffer);
   }
 
-  // Fallback for unaligned bit arrays: we must copy and shift bits.
+  // Unaligned: copy byte by byte.
   const buf = new Uint8Array(bitArray.byteSize);
   for (let i = 0; i < bitArray.byteSize; i++) {
     buf[i] = bitArray.byteAt(i);

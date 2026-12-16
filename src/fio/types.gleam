@@ -136,8 +136,6 @@ fn integer_to_permissions(n: Int) -> Set(Permission) {
   }
 }
 
-// Gleam doesn't have bitwise ops in stdlib for Int,
-// we use external functions
 @external(erlang, "erlang", "band")
 @external(javascript, "../fio_ffi.mjs", "bitwise_and")
 fn int_bitwise_and(a: Int, b: Int) -> Int

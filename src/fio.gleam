@@ -192,7 +192,7 @@ pub fn touch(path: String) -> Result(Nil, FioError) {
   internal.touch(path)
 }
 
-// --- Temporary Files ---
+// Temporary Files
 
 /// Run a callback with a path to a temporary file that is automatically
 /// deleted when the callback returns (even if it returns an Error).
@@ -203,7 +203,6 @@ pub fn with_temp_file(
     path.join(internal.tmp_dir(), internal.unique_name("fio_tmp_file_"))
   let result = callback(path)
   let _ = internal.delete_file(path)
-  // Best effort cleanup
   result
 }
 
@@ -213,12 +212,10 @@ pub fn with_temp_directory(
   callback: fn(String) -> Result(a, FioError),
 ) -> Result(a, FioError) {
   let path = path.join(internal.tmp_dir(), internal.unique_name("fio_tmp_dir_"))
-  let result =
-    internal.create_directory(path)
-    |> result.try(fn(_) { callback(path) })
-
+  // Clean up only a directory this call created.
+  use _ <- result.try(internal.create_directory(path))
+  let result = callback(path)
   let _ = internal.delete_recursive(path)
-  // Best effort cleanup
   result
 }
 
@@ -234,15 +231,13 @@ pub fn copy_directory(src: String, dest: String) -> Result(Nil, FioError) {
   recursive.copy_directory(src, dest)
 }
 
-// --- High-level helpers ---
+// High-level helpers
 
 /// Create a file if it does not already exist.
 /// If the file already exists this is a no-op and returns `Ok(Nil)`.
 pub fn ensure_file(path: String) -> Result(Nil, FioError) {
-  case internal.exists(path) {
-    True -> Ok(Nil)
-    False -> internal.write(path, "")
-  }
+  // Appending nothing creates a missing file and never truncates one.
+  internal.append(path, "")
 }
 
 /// Copy `src` to `dest` only when `src` is newer than `dest`.
@@ -268,7 +263,7 @@ pub fn copy_if_newer(src: String, dest: String) -> Result(Bool, FioError) {
   }
 }
 
-// --- Streaming ---
+// Streaming
 
 /// Read a file in chunks, folding each chunk into an accumulator.
 ///
@@ -291,7 +286,7 @@ pub fn read_fold(
   handle.fold_chunks(h, chunk_size, initial, f)
 }
 
-// --- Checksums ---
+// Checksums
 
 /// Compute a file checksum using the specified algorithm.
 /// Returns a hex-encoded string.
@@ -317,7 +312,7 @@ pub fn verify_checksum(
   |> result.map(fn(actual) { actual == expected })
 }
 
-// --- Path helpers (facade) ---
+// Path helpers (facade)
 
 /// Join two path segments.
 pub fn join(left: String, right: String) -> String {
@@ -381,9 +376,7 @@ pub fn safe_relative(path_str: String) -> Result(String, Nil) {
   path.safe_relative(path_str)
 }
 
-// ============================================================================
-// v1.2 Context Management
-// ============================================================================
+// Context Management
 
 /// Evaluates a callback with an opened file handle and guarantees the handle
 /// is closed at the end, even in case of errors.
@@ -404,22 +397,20 @@ pub fn with_writer(
   handle.with(path, handle.WriteOnly, callback)
 }
 
-// ============================================================================
-// v1.2 High-level write helpers
-// ============================================================================
+// High-level write helpers
 
 /// Writes content to a file only if it doesn't exist yet. Returns an `Eexist`
-/// error if it does.
+/// error if it does. The check and the create are one atomic step.
 pub fn write_new(path: String, content: String) -> Result(Nil, FioError) {
-  case exists(path) {
-    True -> Error(error.Eexist)
-    False -> write(path, content)
-  }
+  internal.write_new(path, content)
 }
 
 /// Writes content to a file. If the file already has identical content, it
 /// skips rewriting and returns `False`. If it overwrote or created, returns `True`.
-pub fn write_if_changed(path: String, content: String) -> Result(Bool, FioError) {
+pub fn write_if_changed(
+  path: String,
+  content: String,
+) -> Result(Bool, FioError) {
   case read(path) {
     Ok(existing) if existing == content -> Ok(False)
     _ -> {
@@ -429,9 +420,7 @@ pub fn write_if_changed(path: String, content: String) -> Result(Bool, FioError)
   }
 }
 
-// ============================================================================
-// v1.2 Text helpers
-// ============================================================================
+// Text helpers
 
 /// Reads a file and splits it into lines.
 /// Both `\n` (Unix) and `\r\n` (Windows) line endings are normalised.
@@ -446,42 +435,76 @@ pub fn write_lines(path: String, lines: List(String)) -> Result(Nil, FioError) {
   write(path, content)
 }
 
-// ============================================================================
-// v1.2 Stream
-// ============================================================================
+// Stream
 
-/// Reads a file in chunks and returns all chunks as a list of `BitArray`.
-/// Uses a 64 KiB chunk size. Returns `Error` if the file cannot be opened.
+/// Reads a whole file into memory as a list of 64 KiB `BitArray` chunks.
+/// To process a large file without holding it in memory, use `read_fold`.
 pub fn stream_bytes(path: String) -> Result(List(BitArray), FioError) {
   read_fold(path, 65_536, [], fn(acc, chunk) { [chunk, ..acc] })
   |> result.map(list.reverse)
 }
 
-/// Reads a file in chunks and returns all chunks as a list of `String`.
-/// Returns `Error(NotUtf8)` if any chunk is not valid UTF-8.
+/// Reads a whole file into memory as a list of `String` chunks.
+/// A character cut by a chunk boundary is kept whole in one chunk.
+/// Returns `Error(NotUtf8)` if the file is not valid UTF-8.
 pub fn stream(path: String) -> Result(List(String), FioError) {
   use chunks <- result.try(stream_bytes(path))
-  list.map(chunks, fn(bits) {
-    case bit_array.to_string(bits) {
-      Ok(s) -> Ok(s)
-      Error(_) -> Error(error.NotUtf8(path))
-    }
-  })
-  |> result.all
+  decode_chunks(chunks, <<>>, [], path)
 }
 
-// ============================================================================
-// v1.2 Error helpers
-// ============================================================================
+// Decodes chunks in order. A UTF-8 sequence cut by a chunk boundary
+// (at most 3 trailing bytes) is carried over to the next chunk.
+fn decode_chunks(
+  chunks: List(BitArray),
+  carry: BitArray,
+  acc: List(String),
+  path: String,
+) -> Result(List(String), FioError) {
+  case chunks, carry {
+    [], <<>> -> Ok(list.reverse(acc))
+    [], _ -> Error(error.NotUtf8(path))
+    [chunk, ..rest], _ -> {
+      let bits = bit_array.append(carry, chunk)
+      case split_utf8(bits, bit_array.byte_size(bits), 0) {
+        Ok(#(text, carry)) -> decode_chunks(rest, carry, [text, ..acc], path)
+        Error(_) -> Error(error.NotUtf8(path))
+      }
+    }
+  }
+}
+
+// Splits `bits` into its longest valid UTF-8 prefix, leaving out up to
+// 3 trailing bytes, and the bytes left out.
+fn split_utf8(
+  bits: BitArray,
+  size: Int,
+  cut: Int,
+) -> Result(#(String, BitArray), Nil) {
+  case cut > 3 || cut > size {
+    True -> Error(Nil)
+    False -> {
+      let decoded = {
+        use head <- result.try(bit_array.slice(bits, 0, size - cut))
+        use text <- result.try(bit_array.to_string(head))
+        use tail <- result.map(bit_array.slice(bits, size - cut, cut))
+        #(text, tail)
+      }
+      case decoded {
+        Ok(_) -> decoded
+        Error(_) -> split_utf8(bits, size, cut + 1)
+      }
+    }
+  }
+}
+
+// Error helpers
 
 /// Explains a FioError in a CLI-friendly format.
 pub fn explain(err: FioError) -> String {
   error.describe(err)
 }
 
-// ============================================================================
-// v1.2 Atomic
-// ============================================================================
+// Atomic
 
 /// Executes a callback providing a temporary file path to write to.
 /// If the callback succeeds, the temporary file is atomically renamed to `path`.

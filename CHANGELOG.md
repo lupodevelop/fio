@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-16
+
+Changes by Daniele.
+
+### Fixed
+
+- `stream` no longer returns `NotUtf8` when a multi-byte character spans two chunks.
+- `read_fold` and `handle.read_chunk` return `Einval` for a chunk size of 0 or less. On Erlang a size of 0 used to loop forever.
+- `handle.seek` returns `Einval` for a negative offset and leaves the cursor unchanged.
+- Temporary file and directory names use a random suffix. On Erlang they were a counter starting at 1, so separate VMs collided in the shared temp directory.
+- `with_temp_directory` deletes only a directory it created itself.
+- `list_recursive` and `copy_directory` no longer fail on a symlink whose target is missing. `copy_directory` recreates it as a symlink.
+- `copy_directory` with `dest` inside `src` no longer copies `dest` into itself.
+- `write_new` checks and creates the file in one step, and fails with `Eexist` on a dangling symlink instead of creating its target.
+- `touch` and `ensure_file` never truncate a file created by another process at the same time.
+- `write_atomic` and `write_bits_atomic` keep the permissions of the file they replace and remove the temp file on every failure.
+- The `handle.with` docs no longer claim the handle is closed after a panic.
+
+### Changed
+
+- Erlang: deleting a non-empty directory returns `Enotempty` instead of `Eexist`, as on JavaScript.
+- JavaScript: `EBADMSG`, `EDEADLK`, `EDQUOT` and `ENOTBLK` map to their own errors instead of `Unknown`, as on Erlang.
+- `ensure_file` returns `Eisdir` when the path is a directory.
+- Requires Gleam 1.19.2 or later.
+- `handle.read_all_bits` (and `handle.read_all`) runs in linear time on JavaScript; it used to copy the whole buffer for each 64 KiB chunk.
+- `checksum` reads the file in 64 KiB chunks instead of loading it into memory.
+- `crypto` is declared in the Erlang application, so OTP releases include it.
+
 ## [1.2.1] - 2026-04-21
 
 ### Fixed

@@ -52,10 +52,6 @@ import gleam/int
 import gleam/option.{type Option, None, Some}
 import gleam/result
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 /// A single fio operation event emitted to a sink.
 pub type Event {
   Event(
@@ -83,10 +79,6 @@ pub type Event {
 pub type Sink =
   fn(Event) -> Nil
 
-// ---------------------------------------------------------------------------
-// Core primitive
-// ---------------------------------------------------------------------------
-
 /// Emit an `Event` to `sink` after `result` is produced, then return `result`
 /// unchanged.
 ///
@@ -108,10 +100,6 @@ pub fn emit(
   sink(Event(op:, path:, outcome:, bytes:))
   result
 }
-
-// ---------------------------------------------------------------------------
-// Convenience wrappers
-// ---------------------------------------------------------------------------
 
 /// Like `emit` but without a byte count (`bytes` is always `None`).
 ///
@@ -150,10 +138,6 @@ pub fn trace_bytes(
   }
   emit(result, op, path, bytes, sink)
 }
-
-// ---------------------------------------------------------------------------
-// Sink utilities
-// ---------------------------------------------------------------------------
 
 /// Format an `Event` as a human-readable string.
 /// Useful when building simple logging sinks.

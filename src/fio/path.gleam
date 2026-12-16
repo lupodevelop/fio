@@ -61,9 +61,7 @@ pub fn with_extension(path: String, ext: String) -> String {
 
 /// Join a list of path segments.
 pub fn join_all(segments: List(String)) -> String {
-  // An empty list is ambiguous; returning "." is often more useful than
-  // an empty string which can confuse callers (e.g. comparing to a path).  
-  // This aligns with the behaviour of many CLI utilities.
+  // "." rather than "", like most CLI tools.
   case segments {
     [] -> "."
     [first, ..rest] -> join_all_loop(first, rest)
@@ -78,7 +76,6 @@ fn join_all_loop(acc: String, segments: List(String)) -> String {
 }
 
 fn is_windows_drive(path: String) -> Bool {
-  // True if the path begins with a drive letter followed by ':'
   case string.length(path) >= 2 {
     True -> {
       let first = string.lowercase(string.slice(path, 0, 1))
@@ -112,7 +109,5 @@ pub fn safe_relative(path: String) -> Result(String, Nil) {
 }
 
 fn normalize_separators(path: String) -> String {
-  // Convert Windows backslashes to forward slashes so that `expand` and
-  // path normalization behave consistently across platforms.
   string.join(string.split(path, "\\"), "/")
 }
