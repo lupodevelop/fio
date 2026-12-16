@@ -20,7 +20,7 @@ Changes by Daniele.
 - `copy_directory` with `dest` inside `src` no longer copies `dest` into itself.
 - `write_new` checks and creates the file in one step, and fails with `Eexist` on a dangling symlink instead of creating its target.
 - `touch` and `ensure_file` never truncate a file created by another process at the same time.
-- `write_atomic` and `write_bits_atomic` keep the permissions of the file they replace, flush the data to disk before the rename, and remove the temp file on every failure. On JavaScript the directory is flushed after the rename too.
+- `write_atomic` and `write_bits_atomic` keep the permissions of the file they replace and remove the temp file on every failure.
 - The `handle.with` docs no longer claim the handle is closed after a panic.
 
 ### Changed

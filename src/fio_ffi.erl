@@ -134,7 +134,7 @@ write_file_new(Path, Content) ->
 write_file_atomic(Path, Content) ->
     TmpPath = filename:join(filename:dirname(Path), unique_name(<<".__fio_tmp_">>)),
     run_atomic([
-        {<<"write_temp">>, fun() -> write_synced(TmpPath, Content) end},
+        {<<"write_temp">>, fun() -> file:write_file(TmpPath, Content) end},
         {<<"chmod">>, fun() -> keep_mode(Path, TmpPath) end},
         {<<"rename">>, fun() -> file:rename(TmpPath, Path) end}
     ], TmpPath).
@@ -149,20 +149,6 @@ run_atomic([{Op, Step} | Rest], TmpPath) ->
         {error, Reason} ->
             _ = file:delete(TmpPath),
             {error, {atomic_failed, Op, atom_to_binary(Reason, utf8)}}
-    end.
-
-%% Flushes to disk before the rename, so a crash cannot leave the target
-%% renamed but empty.
-write_synced(Path, Content) ->
-    case file:open(Path, [write, raw, binary]) of
-        {ok, Fd} ->
-            Result = case file:write(Fd, Content) of
-                ok -> file:sync(Fd);
-                {error, _} = Error -> Error
-            end,
-            _ = file:close(Fd),
-            Result;
-        {error, _} = Error -> Error
     end.
 
 %% Gives the temp file the permissions of the file it replaces, if any.

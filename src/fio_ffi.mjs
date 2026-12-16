@@ -375,7 +375,7 @@ export function checksum(filePath, algo) {
 function writeAtomic(filePath, data) {
   const tmpPath = path.join(path.dirname(filePath), unique_name(".__fio_tmp_"));
   const steps = [
-    ["write_temp", () => writeSynced(tmpPath, data)],
+    ["write_temp", () => fs.writeFileSync(tmpPath, data)],
     ["chmod", () => keepMode(filePath, tmpPath)],
     ["rename", () => fs.renameSync(tmpPath, filePath)],
   ];
@@ -392,18 +392,6 @@ function writeAtomic(filePath, data) {
     }
   }
   return new Ok(undefined);
-}
-
-// Flushes to disk before the rename, so a crash cannot leave the target
-// renamed but empty.
-function writeSynced(filePath, data) {
-  const fd = fs.openSync(filePath, "w");
-  try {
-    fs.writeFileSync(fd, data);
-    fs.fsyncSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
 }
 
 function keepMode(filePath, tmpPath) {
