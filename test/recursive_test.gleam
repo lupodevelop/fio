@@ -177,3 +177,17 @@ pub fn copy_directory_keeps_dangling_symlink_test() {
   let _ = fio.delete_all(src)
   let _ = fio.delete_all(dest)
 }
+
+pub fn copy_directory_into_itself_test() {
+  let src = "_test_copy_into_self"
+  let dest = path.join(src, "backup")
+  let _ = fio.delete_all(src)
+  let assert Ok(Nil) = fio.create_directory(src)
+  let assert Ok(Nil) = fio.write(path.join(src, "file.txt"), "hello")
+
+  fio.copy_directory(src, dest) |> should.equal(Ok(Nil))
+  fio.read(path.join(dest, "file.txt")) |> should.equal(Ok("hello"))
+  fio.exists(path.join(dest, "backup")) |> should.be_false
+
+  let _ = fio.delete_all(src)
+}

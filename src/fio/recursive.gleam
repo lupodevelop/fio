@@ -94,7 +94,11 @@ pub fn copy_directory(src: String, dest: String) -> Result(Nil, FioError) {
     False -> Error(Enotdir)
     True -> {
       use root_info <- result.try(io.file_info(src))
-      let visited = set.from_list([inode_key(root_info, src)])
+      // `dest` counts as visited, so a `dest` inside `src` is not copied into itself.
+      use _ <- result.try(io.create_directory_all(dest))
+      use dest_info <- result.try(io.file_info(dest))
+      let visited =
+        set.from_list([inode_key(root_info, src), inode_key(dest_info, dest)])
       do_copy_directory(src, dest, visited)
     }
   }
