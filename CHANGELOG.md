@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] - 2026-12-16
 
 Changes by Daniele.
 
@@ -20,7 +20,7 @@ Changes by Daniele.
 - `copy_directory` with `dest` inside `src` no longer copies `dest` into itself.
 - `write_new` checks and creates the file in one step, and fails with `Eexist` on a dangling symlink instead of creating its target.
 - `touch` and `ensure_file` never truncate a file created by another process at the same time.
-- `write_atomic` and `write_bits_atomic` keep the permissions of the file they replace, flush the data to disk before the rename, and remove the temp file on every failure.
+- `write_atomic` and `write_bits_atomic` keep the permissions of the file they replace, flush the data to disk before the rename, and remove the temp file on every failure. On JavaScript the directory is flushed after the rename too.
 - The `handle.with` docs no longer claim the handle is closed after a panic.
 
 ### Changed
