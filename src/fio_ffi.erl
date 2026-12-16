@@ -127,23 +127,38 @@ write_file_new(Path, Content) ->
         {error, Reason} -> map_error(Reason)
     end.
 
-%% Atomic write: write to a sibling temp file, then rename(2).
+%% Atomic write: write to a sibling temp file, copy the permissions of the
+%% file it replaces, then rename(2).
 %% The temp lives in the same directory (same fs mount) so rename(2)
 %% is guaranteed to be atomic on POSIX. The unique suffix prevents
 %% collisions under concurrent writers.
 write_file_atomic(Path, Content) ->
     TmpPath = filename:join(filename:dirname(Path), unique_name(<<".__fio_tmp_">>)),
-    case file:write_file(TmpPath, Content) of
-        ok ->
-            case file:rename(TmpPath, Path) of
-                ok ->
-                    {ok, nil};
-                {error, Reason} ->
-                    _ = file:delete(TmpPath), % Best-effort cleanup upon rename failure
-                    {error, {atomic_failed, <<"rename">>, atom_to_binary(Reason, utf8)}}
-            end;
+    run_atomic([
+        {<<"write_temp">>, fun() -> file:write_file(TmpPath, Content) end},
+        {<<"chmod">>, fun() -> keep_mode(Path, TmpPath) end},
+        {<<"rename">>, fun() -> file:rename(TmpPath, Path) end}
+    ], TmpPath).
+
+%% Runs each step in order; on the first failure removes the temp file and
+%% names the failed step.
+run_atomic([], _TmpPath) ->
+    {ok, nil};
+run_atomic([{Op, Step} | Rest], TmpPath) ->
+    case Step() of
+        ok -> run_atomic(Rest, TmpPath);
         {error, Reason} ->
-            {error, {atomic_failed, <<"write_temp">>, atom_to_binary(Reason, utf8)}}
+            _ = file:delete(TmpPath),
+            {error, {atomic_failed, Op, atom_to_binary(Reason, utf8)}}
+    end.
+
+%% Gives the temp file the permissions of the file it replaces, if any.
+keep_mode(Path, TmpPath) ->
+    case file:read_file_info(Path) of
+        {ok, {file_info, _, _, _, _, _, _, Mode, _, _, _, _, _, _}} ->
+            file:change_mode(TmpPath, Mode band 8#7777);
+        {error, enoent} -> ok;
+        {error, _} = Error -> Error
     end.
 
 write_file_bits_atomic(Path, Content) ->

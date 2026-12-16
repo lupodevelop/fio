@@ -55,6 +55,17 @@ pub fn write_atomic_test() {
   let assert Ok(_) = fio.delete(p)
 }
 
+pub fn write_atomic_keeps_permissions_test() {
+  let p = "_test_atomic_mode.txt"
+  let assert Ok(_) = fio.write(p, "old")
+  let assert Ok(_) = fio.set_permissions_octal(p, 0o600)
+  let assert Ok(_) = fio.write_atomic(p, "new")
+  let assert Ok(_) = fio.write_bits_atomic(p, <<"newer":utf8>>)
+  let assert Ok(info) = fio.file_info(p)
+  types.file_info_permissions_octal(info) |> should.equal(0o600)
+  let assert Ok(_) = fio.delete(p)
+}
+
 pub fn write_bits_atomic_test() {
   let p = "_test_atomic_bits.bin"
   let data = <<0xDE, 0xAD, 0xBE, 0xEF>>

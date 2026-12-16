@@ -358,57 +358,49 @@ export function checksum(filePath, algo) {
 
 // --- Atomic Write ---
 
-// Writes `content` to a sibling temp file in the same directory, then
-// calls fs.renameSync which is atomic on POSIX (same mount point).
-// If anything fails the temp file is cleaned up before returning Error.
-export function write_file_atomic(filePath, content) {
-  const dir = path.dirname(filePath);
-  const tmpPath = path.join(dir, unique_name(".__fio_tmp_"));
-  try {
-    fs.writeFileSync(tmpPath, content, "utf8");
+// Writes `data` to a sibling temp file in the same directory, gives it the
+// permissions of the file it replaces, then calls fs.renameSync, which is
+// atomic on POSIX (same mount point). On failure the temp file is removed
+// and the failed step is named.
+function writeAtomic(filePath, data) {
+  const tmpPath = path.join(path.dirname(filePath), unique_name(".__fio_tmp_"));
+  const steps = [
+    ["write_temp", () => fs.writeFileSync(tmpPath, data)],
+    ["chmod", () => keepMode(filePath, tmpPath)],
+    ["rename", () => fs.renameSync(tmpPath, filePath)],
+  ];
+  for (const [operation, step] of steps) {
     try {
-      fs.renameSync(tmpPath, filePath);
-      return new Ok(undefined);
-    } catch (renameErr) {
+      step();
+    } catch (error) {
       try { fs.unlinkSync(tmpPath); } catch (_) { }
       return new Error({
         type: "atomic_failed",
-        operation: "rename",
-        reason: String(renameErr.message),
+        operation,
+        reason: String(error.message),
       });
     }
-  } catch (writeErr) {
-    return new Error({
-      type: "atomic_failed",
-      operation: "write_temp",
-      reason: String(writeErr.message),
-    });
   }
+  return new Ok(undefined);
+}
+
+function keepMode(filePath, tmpPath) {
+  let mode;
+  try {
+    mode = fs.statSync(filePath).mode;
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  fs.chmodSync(tmpPath, mode & 0o7777);
+}
+
+export function write_file_atomic(filePath, content) {
+  return writeAtomic(filePath, content);
 }
 
 export function write_file_bits_atomic(filePath, bits) {
-  const dir = path.dirname(filePath);
-  const tmpPath = path.join(dir, unique_name(".__fio_tmp_"));
-  try {
-    fs.writeFileSync(tmpPath, fromBitArray(bits));
-    try {
-      fs.renameSync(tmpPath, filePath);
-      return new Ok(undefined);
-    } catch (renameErr) {
-      try { fs.unlinkSync(tmpPath); } catch (_) { }
-      return new Error({
-        type: "atomic_failed",
-        operation: "rename",
-        reason: String(renameErr.message),
-      });
-    }
-  } catch (writeErr) {
-    return new Error({
-      type: "atomic_failed",
-      operation: "write_temp",
-      reason: String(writeErr.message),
-    });
-  }
+  return writeAtomic(filePath, fromBitArray(bits));
 }
 
 // --- File Handles ---
