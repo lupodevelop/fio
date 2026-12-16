@@ -156,6 +156,7 @@ pub fn with(
 ///
 /// - `Ok(Some(data))` — a chunk was read; cursor advances by `|data|` bytes.
 /// - `Ok(None)` — end of file reached; cursor stays at the end.
+/// - `Error(Einval)` — `size` is not positive.
 /// - `Error(FioError)` — a read error occurred.
 ///
 /// Use `seek` to move the cursor before calling `read_chunk` if you need
@@ -166,7 +167,11 @@ pub fn read_chunk(
   handle: FileHandle,
   size: Int,
 ) -> Result(Option(BitArray), FioError) {
-  io.read_chunk(handle.inner, size)
+  // A zero-byte read never reaches EOF on Erlang, so folds would loop forever.
+  case size > 0 {
+    True -> io.read_chunk(handle.inner, size)
+    False -> Error(error.Einval)
+  }
 }
 
 /// Read all remaining bytes from the handle into a `BitArray`.

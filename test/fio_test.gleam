@@ -1,5 +1,5 @@
 import fio
-import fio/error.{Enoent, NotUtf8}
+import fio/error.{Einval, Enoent, NotUtf8}
 import fio/handle
 import fio/json as fjson
 import fio/observer
@@ -798,6 +798,14 @@ pub fn read_fold_counts_bytes_test() {
   let result =
     fio.read_fold(p, 4, 0, fn(acc, chunk) { acc + bit_array.byte_size(chunk) })
   result |> should.equal(Ok(12))
+  let assert Ok(_) = fio.delete(p)
+}
+
+pub fn read_fold_rejects_non_positive_chunk_size_test() {
+  let p = "_test_read_fold_zero.txt"
+  let assert Ok(_) = fio.write(p, "abc")
+  fio.read_fold(p, 0, 0, fn(n, _) { n + 1 }) |> should.equal(Error(Einval))
+  fio.read_fold(p, -1, 0, fn(n, _) { n + 1 }) |> should.equal(Error(Einval))
   let assert Ok(_) = fio.delete(p)
 }
 
