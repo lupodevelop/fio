@@ -696,6 +696,16 @@ pub fn handle_with_close_on_error_test() {
 
 // handle.seek / handle.tell
 
+pub fn handle_seek_rejects_negative_position_test() {
+  let p = "_test_seek_negative.txt"
+  let assert Ok(_) = fio.write(p, "abc")
+  let assert Ok(h) = handle.open(p, handle.ReadOnly)
+  handle.seek(h, -1) |> should.equal(Error(Einval))
+  handle.tell(h) |> should.equal(Ok(0))
+  let assert Ok(_) = handle.close(h)
+  let assert Ok(_) = fio.delete(p)
+}
+
 pub fn handle_seek_rewind_test() {
   let p = "_test_seek_rewind.txt"
   let assert Ok(_) = fio.write(p, "abcdefgh")

@@ -253,8 +253,12 @@ pub fn write_bits(
 ///
 /// Passing an offset beyond the end of the file is allowed on most
 /// platforms (a subsequent write will create a sparse region).
+/// A negative offset returns `Error(Einval)` and leaves the cursor unchanged.
 pub fn seek(handle: FileHandle, position: Int) -> Result(Nil, FioError) {
-  io.seek(handle.inner, position)
+  case position >= 0 {
+    True -> io.seek(handle.inner, position)
+    False -> Error(error.Einval)
+  }
 }
 
 /// Return the current byte offset of the file cursor.
