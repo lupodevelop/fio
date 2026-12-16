@@ -437,15 +437,16 @@ pub fn write_lines(path: String, lines: List(String)) -> Result(Nil, FioError) {
 
 // Stream
 
-/// Reads a file in chunks and returns all chunks as a list of `BitArray`.
-/// Uses a 64 KiB chunk size. Returns `Error` if the file cannot be opened.
+/// Reads a whole file into memory as a list of 64 KiB `BitArray` chunks.
+/// To process a large file without holding it in memory, use `read_fold`.
 pub fn stream_bytes(path: String) -> Result(List(BitArray), FioError) {
   read_fold(path, 65_536, [], fn(acc, chunk) { [chunk, ..acc] })
   |> result.map(list.reverse)
 }
 
-/// Reads a file in chunks and returns all chunks as a list of `String`.
-/// Returns `Error(NotUtf8)` if any chunk is not valid UTF-8.
+/// Reads a whole file into memory as a list of `String` chunks.
+/// A character cut by a chunk boundary is kept whole in one chunk.
+/// Returns `Error(NotUtf8)` if the file is not valid UTF-8.
 pub fn stream(path: String) -> Result(List(String), FioError) {
   use chunks <- result.try(stream_bytes(path))
   decode_chunks(chunks, <<>>, [], path)

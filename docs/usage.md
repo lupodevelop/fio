@@ -29,8 +29,8 @@ file-handle abstractions, and platform notes.
 | `fio.read_lines(path)` | Read a file and split it into lines; both `\r\n` and `\n` line endings are normalised |
 | `fio.write_lines(path, lines)` | Join lines with newline and write to a file |
 | `fio.atomic(path, callback)` | Write via a temp file (same directory as target, `.__fio_tmp_*` prefix) then atomically rename |
-| `fio.stream(path)` | Read a file in chunks of UTF-8 strings |
-| `fio.stream_bytes(path)` | Read a file in chunks of raw bytes |
+| `fio.stream(path)` | Read a whole file as a list of UTF-8 string chunks |
+| `fio.stream_bytes(path)` | Read a whole file as a list of byte chunks |
 | `fio.read_fold(path, chunk_size, acc, f)` | Fold over file chunks without loading it all into memory |
 
 ### Context helpers
