@@ -407,12 +407,9 @@ pub fn with_writer(
 // ============================================================================
 
 /// Writes content to a file only if it doesn't exist yet. Returns an `Eexist`
-/// error if it does.
+/// error if it does. The check and the create are one atomic step.
 pub fn write_new(path: String, content: String) -> Result(Nil, FioError) {
-  case exists(path) {
-    True -> Error(error.Eexist)
-    False -> write(path, content)
-  }
+  internal.write_new(path, content)
 }
 
 /// Writes content to a file. If the file already has identical content, it

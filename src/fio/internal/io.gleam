@@ -23,6 +23,11 @@ pub fn write_bits(path: String, content: BitArray) -> Result(Nil, FioError) {
   do_write_bits(path, content) |> map_ffi_error
 }
 
+/// Write a string to a new file; `Eexist` if the path already exists.
+pub fn write_new(path: String, content: String) -> Result(Nil, FioError) {
+  do_write_new(path, content) |> map_ffi_error
+}
+
 /// Write a string atomically (write to a temp sibling, then rename).
 /// Readers never observe partial content;
 /// returns `AtomicFailed` when the temp write or rename fails.
@@ -240,6 +245,10 @@ fn do_write(path: String, content: String) -> Result(Nil, FfiError)
 @external(erlang, "fio_ffi", "write_file_bits")
 @external(javascript, "../../fio_ffi.mjs", "write_file_bits")
 fn do_write_bits(path: String, content: BitArray) -> Result(Nil, FfiError)
+
+@external(erlang, "fio_ffi", "write_file_new")
+@external(javascript, "../../fio_ffi.mjs", "write_file_new")
+fn do_write_new(path: String, content: String) -> Result(Nil, FfiError)
 
 @external(erlang, "fio_ffi", "write_file_atomic")
 @external(javascript, "../../fio_ffi.mjs", "write_file_atomic")

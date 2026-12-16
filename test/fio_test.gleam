@@ -1051,6 +1051,20 @@ pub fn with_writer_test() {
 // v1.2 Write / Read Helpers
 // ============================================================================
 
+pub fn write_new_does_not_follow_dangling_symlink_test() {
+  let link = "_test_write_new_link"
+  let target = "_test_write_new_target"
+  let _ = fio.delete(link)
+  let _ = fio.delete(target)
+  let assert Ok(_) = fio.create_symlink(target:, link:)
+
+  fio.write_new(link, "x") |> should.equal(Error(error.Eexist))
+  fio.exists(target) |> should.be_false
+
+  let _ = fio.delete(link)
+  let _ = fio.delete(target)
+}
+
 pub fn write_new_ok_test() {
   let p = "_test_write_new_ok.txt"
   let assert False = fio.exists(p)

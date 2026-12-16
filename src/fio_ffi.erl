@@ -4,6 +4,7 @@
     read_file_bits/1,
     write_file/2,
     write_file_bits/2,
+    write_file_new/2,
     append_file/2,
     append_file_bits/2,
     delete_file/1,
@@ -114,6 +115,14 @@ write_file(Path, Content) ->
 
 write_file_bits(Path, Content) ->
     case file:write_file(Path, Content) of
+        ok -> {ok, nil};
+        {error, Reason} -> map_error(Reason)
+    end.
+
+%% exclusive maps to O_EXCL: fails with eexist if Path exists, even as a
+%% dangling symlink.
+write_file_new(Path, Content) ->
+    case file:write_file(Path, Content, [exclusive]) of
         ok -> {ok, nil};
         {error, Reason} -> map_error(Reason)
     end.

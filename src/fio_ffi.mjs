@@ -96,6 +96,17 @@ export function write_file_bits(filePath, bits) {
   }
 }
 
+// "wx" maps to O_EXCL: fails with EEXIST if the path exists, even as a
+// dangling symlink.
+export function write_file_new(filePath, content) {
+  try {
+    fs.writeFileSync(filePath, content, { encoding: "utf8", flag: "wx" });
+    return new Ok(undefined);
+  } catch (error) {
+    return mapError(error);
+  }
+}
+
 export function append_file(filePath, content) {
   try {
     fs.appendFileSync(filePath, content, "utf8");
