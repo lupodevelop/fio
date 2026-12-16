@@ -70,6 +70,7 @@ map_error(Reason) ->
         enosys -> {error, enosys};
         enotblk -> {error, enotblk};
         enotdir -> {error, enotdir};
+        enotempty -> {error, enotempty};
         enotsup -> {error, enotsup};
         enxio -> {error, enxio};
         eoverflow -> {error, eoverflow};
@@ -162,6 +163,8 @@ delete_file(Path) ->
 delete_directory(Path) ->
     case file:del_dir(Path) of
         ok -> {ok, nil};
+        %% del_dir reports a non-empty directory as eexist.
+        {error, eexist} -> {error, enotempty};
         {error, Reason} -> map_error(Reason)
     end.
 

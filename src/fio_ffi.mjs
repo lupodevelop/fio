@@ -14,7 +14,10 @@ function mapError(error) {
     case "EACCES": return new Error({ type: "eacces" });
     case "EAGAIN": return new Error({ type: "eagain" });
     case "EBADF": return new Error({ type: "ebadf" });
+    case "EBADMSG": return new Error({ type: "ebadmsg" });
     case "EBUSY": return new Error({ type: "ebusy" });
+    case "EDEADLK": return new Error({ type: "edeadlk" });
+    case "EDQUOT": return new Error({ type: "edquot" });
     case "EEXIST": return new Error({ type: "eexist" });
     case "EFAULT": return new Error({ type: "efault" });
     case "EFBIG": return new Error({ type: "efbig" });
@@ -32,6 +35,7 @@ function mapError(error) {
     case "ENOMEM": return new Error({ type: "enomem" });
     case "ENOSPC": return new Error({ type: "enospc" });
     case "ENOSYS": return new Error({ type: "enosys" });
+    case "ENOTBLK": return new Error({ type: "enotblk" });
     case "ENOTDIR": return new Error({ type: "enotdir" });
     case "ENOTSUP": return new Error({ type: "enotsup" });
     case "ENOTEMPTY": return new Error({ type: "enotempty" });

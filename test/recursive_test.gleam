@@ -145,19 +145,7 @@ pub fn enotempty_test() {
   let assert Ok(Nil) = fio.create_directory(p)
   let assert Ok(Nil) = fio.write(path.join(p, "file"), "")
 
-  // Try to delete directory (non-recursive)
-  let res = fio.delete_directory(p)
-
-  // Expect Enotempty (or map to it)
-  case res {
-    Error(error.Enotempty) -> Nil
-    Error(error.Eexist) -> Nil
-    // Tolerated
-    _unexpected -> {
-      should.fail()
-      Nil
-    }
-  }
+  fio.delete_directory(p) |> should.equal(Error(error.Enotempty))
 
   let _ = fio.delete_all(p)
 }
