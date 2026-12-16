@@ -70,7 +70,6 @@ fn do_list_recursive(
       Some(info) -> {
         let key = inode_key(info, full_path)
         case set.contains(visited, key) {
-          // Already visited: list the entry but do not descend.
           True -> Ok([item_rel, ..inner_acc])
           False ->
             do_list_recursive(root, item_rel, set.insert(visited, key), [

@@ -61,10 +61,6 @@ import gleam/bit_array
 import gleam/option.{type Option, None, Some}
 import gleam/result
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 /// Mode used when opening a file handle.
 pub type OpenMode {
   /// Open for reading only. File must already exist.
@@ -83,10 +79,6 @@ pub type OpenMode {
 pub opaque type FileHandle {
   FileHandle(inner: io.RawHandle)
 }
-
-// ---------------------------------------------------------------------------
-// Lifecycle
-// ---------------------------------------------------------------------------
 
 /// Open a file and return a `FileHandle`.
 ///
@@ -134,23 +126,16 @@ pub fn with(
 ) -> Result(a, FioError) {
   use h <- result.try(open(path, mode))
   let outcome = callback(h)
-  // Close unconditionally; if close fails and callback succeeded,
-  // surface the close error so no failure is silently swallowed.
+  // A callback error wins over a close error; a close error is never dropped.
   case close(h) {
     Ok(_) -> outcome
     Error(close_err) ->
       case outcome {
-        // Callback failed already — keep that error, it's more informative.
         Error(_) -> outcome
-        // Callback passed but close failed — surface the close error.
         Ok(_) -> Error(close_err)
       }
   }
 }
-
-// ---------------------------------------------------------------------------
-// Reading
-// ---------------------------------------------------------------------------
 
 /// Read up to `size` bytes from the **current cursor position** of
 /// the handle.
@@ -180,8 +165,6 @@ pub fn read_chunk(
 /// Reads sequentially in 64 KiB chunks until EOF. Suitable for files of
 /// arbitrary size (only the final result is materialised in memory).
 pub fn read_all_bits(handle: FileHandle) -> Result(BitArray, FioError) {
-  // Tail-recursive implementation in case the compiler does not optimise
-  // very deep recursion; on current Gleam/Erlang this becomes a simple loop.
   do_read_all_bits(handle, <<>>)
 }
 
@@ -205,10 +188,6 @@ pub fn read_all(handle: FileHandle) -> Result(String, FioError) {
   |> result.map_error(fn(_) { error.NotUtf8("(handle)") })
 }
 
-// ---------------------------------------------------------------------------
-// Writing
-// ---------------------------------------------------------------------------
-
 /// Write a UTF-8 string to the handle at the **current cursor position**.
 ///
 /// The cursor advances by the number of bytes written.
@@ -227,10 +206,6 @@ pub fn write_bits(
 ) -> Result(Nil, FioError) {
   io.write_handle_bits(handle.inner, content)
 }
-
-// ---------------------------------------------------------------------------
-// Random access (seek / tell)
-// ---------------------------------------------------------------------------
 
 /// Move the file cursor to `position` bytes from the start of the file.
 ///
@@ -274,10 +249,6 @@ pub fn seek(handle: FileHandle, position: Int) -> Result(Nil, FioError) {
 pub fn tell(handle: FileHandle) -> Result(Int, FioError) {
   io.tell(handle.inner)
 }
-
-// ---------------------------------------------------------------------------
-// Folding / streaming
-// ---------------------------------------------------------------------------
 
 /// Fold over all remaining chunks of the file, accumulating a result.
 ///

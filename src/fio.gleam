@@ -192,7 +192,7 @@ pub fn touch(path: String) -> Result(Nil, FioError) {
   internal.touch(path)
 }
 
-// --- Temporary Files ---
+// Temporary Files
 
 /// Run a callback with a path to a temporary file that is automatically
 /// deleted when the callback returns (even if it returns an Error).
@@ -203,7 +203,6 @@ pub fn with_temp_file(
     path.join(internal.tmp_dir(), internal.unique_name("fio_tmp_file_"))
   let result = callback(path)
   let _ = internal.delete_file(path)
-  // Best effort cleanup
   result
 }
 
@@ -232,7 +231,7 @@ pub fn copy_directory(src: String, dest: String) -> Result(Nil, FioError) {
   recursive.copy_directory(src, dest)
 }
 
-// --- High-level helpers ---
+// High-level helpers
 
 /// Create a file if it does not already exist.
 /// If the file already exists this is a no-op and returns `Ok(Nil)`.
@@ -264,7 +263,7 @@ pub fn copy_if_newer(src: String, dest: String) -> Result(Bool, FioError) {
   }
 }
 
-// --- Streaming ---
+// Streaming
 
 /// Read a file in chunks, folding each chunk into an accumulator.
 ///
@@ -287,7 +286,7 @@ pub fn read_fold(
   handle.fold_chunks(h, chunk_size, initial, f)
 }
 
-// --- Checksums ---
+// Checksums
 
 /// Compute a file checksum using the specified algorithm.
 /// Returns a hex-encoded string.
@@ -313,7 +312,7 @@ pub fn verify_checksum(
   |> result.map(fn(actual) { actual == expected })
 }
 
-// --- Path helpers (facade) ---
+// Path helpers (facade)
 
 /// Join two path segments.
 pub fn join(left: String, right: String) -> String {
@@ -377,9 +376,7 @@ pub fn safe_relative(path_str: String) -> Result(String, Nil) {
   path.safe_relative(path_str)
 }
 
-// ============================================================================
-// v1.2 Context Management
-// ============================================================================
+// Context Management
 
 /// Evaluates a callback with an opened file handle and guarantees the handle
 /// is closed at the end, even in case of errors.
@@ -400,9 +397,7 @@ pub fn with_writer(
   handle.with(path, handle.WriteOnly, callback)
 }
 
-// ============================================================================
-// v1.2 High-level write helpers
-// ============================================================================
+// High-level write helpers
 
 /// Writes content to a file only if it doesn't exist yet. Returns an `Eexist`
 /// error if it does. The check and the create are one atomic step.
@@ -425,9 +420,7 @@ pub fn write_if_changed(
   }
 }
 
-// ============================================================================
-// v1.2 Text helpers
-// ============================================================================
+// Text helpers
 
 /// Reads a file and splits it into lines.
 /// Both `\n` (Unix) and `\r\n` (Windows) line endings are normalised.
@@ -442,9 +435,7 @@ pub fn write_lines(path: String, lines: List(String)) -> Result(Nil, FioError) {
   write(path, content)
 }
 
-// ============================================================================
-// v1.2 Stream
-// ============================================================================
+// Stream
 
 /// Reads a file in chunks and returns all chunks as a list of `BitArray`.
 /// Uses a 64 KiB chunk size. Returns `Error` if the file cannot be opened.
@@ -505,18 +496,14 @@ fn split_utf8(
   }
 }
 
-// ============================================================================
-// v1.2 Error helpers
-// ============================================================================
+// Error helpers
 
 /// Explains a FioError in a CLI-friendly format.
 pub fn explain(err: FioError) -> String {
   error.describe(err)
 }
 
-// ============================================================================
-// v1.2 Atomic
-// ============================================================================
+// Atomic
 
 /// Executes a callback providing a temporary file path to write to.
 /// If the callback succeeds, the temporary file is atomically renamed to `path`.

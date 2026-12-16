@@ -130,8 +130,7 @@ write_file_new(Path, Content) ->
 %% Atomic write: write to a sibling temp file, copy the permissions of the
 %% file it replaces, then rename(2).
 %% The temp lives in the same directory (same fs mount) so rename(2)
-%% is guaranteed to be atomic on POSIX. The unique suffix prevents
-%% collisions under concurrent writers.
+%% is atomic on POSIX.
 write_file_atomic(Path, Content) ->
     TmpPath = filename:join(filename:dirname(Path), unique_name(<<".__fio_tmp_">>)),
     run_atomic([
@@ -226,7 +225,6 @@ delete_directory_recursive(Path) ->
                 {error, Reason} -> map_error(Reason)
             end;
         {ok, _} ->
-            %% Not a directory (regular file, device, etc.)
             delete_file(Path);
         {error, enoent} ->
             {ok, nil};
@@ -459,15 +457,12 @@ write_handle_bits(Fd, Content) ->
         {error, Reason} -> map_error(Reason)
     end.
 
-%% Move the file cursor to an absolute byte offset from the start of the file.
-%% Uses file:position/2 which maps directly to lseek(2) on POSIX systems.
 seek_handle(Fd, Position) ->
     case file:position(Fd, {bof, Position}) of
         {ok, _NewPos}   -> {ok, nil};
         {error, Reason} -> map_error(Reason)
     end.
 
-%% Return the current byte offset of the file cursor.
 tell_handle(Fd) ->
     case file:position(Fd, cur) of
         {ok, Pos}       -> {ok, Pos};

@@ -465,8 +465,6 @@ export function read_chunk(handle, size) {
 
 export function write_handle(handle, content) {
   try {
-    // In append mode always use null so the OS forces writes to EOF,
-    // regardless of our tracked `pos`. Explicit position ignores 'a' flag.
     const position = handle.isAppend ? null : handle.pos;
     const bytesWritten = fs.writeSync(handle.fd, content, position, "utf8");
     handle.pos += bytesWritten;
@@ -489,8 +487,6 @@ export function write_handle_bits(handle, bits) {
 }
 
 export function seek_handle(handle, position) {
-  // No OS call needed: update our tracked position.
-  // In append mode seek affects read_chunk but writes still go to EOF.
   handle.pos = position;
   return new Ok(undefined);
 }
@@ -520,14 +516,11 @@ function toBitArray(buffer) {
 }
 
 function fromBitArray(bitArray) {
-  // Optimization: if the bit array is byte-aligned (offset 0 and integral bytes),
-  // we can use the raw buffer directly. Buffer.from(Uint8Array) in Node.js is 
-  // highly optimized.
   if (bitArray.bitOffset === 0 && bitArray.bitSize % 8 === 0) {
     return Buffer.from(bitArray.rawBuffer);
   }
 
-  // Fallback for unaligned bit arrays: we must copy and shift bits.
+  // Unaligned: copy byte by byte.
   const buf = new Uint8Array(bitArray.byteSize);
   for (let i = 0; i < bitArray.byteSize; i++) {
     buf[i] = bitArray.byteAt(i);
