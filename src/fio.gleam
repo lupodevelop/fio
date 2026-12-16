@@ -459,13 +459,52 @@ pub fn stream_bytes(path: String) -> Result(List(BitArray), FioError) {
 /// Returns `Error(NotUtf8)` if any chunk is not valid UTF-8.
 pub fn stream(path: String) -> Result(List(String), FioError) {
   use chunks <- result.try(stream_bytes(path))
-  list.map(chunks, fn(bits) {
-    case bit_array.to_string(bits) {
-      Ok(s) -> Ok(s)
-      Error(_) -> Error(error.NotUtf8(path))
+  decode_chunks(chunks, <<>>, [], path)
+}
+
+// Decodes chunks in order. A UTF-8 sequence cut by a chunk boundary
+// (at most 3 trailing bytes) is carried over to the next chunk.
+fn decode_chunks(
+  chunks: List(BitArray),
+  carry: BitArray,
+  acc: List(String),
+  path: String,
+) -> Result(List(String), FioError) {
+  case chunks, carry {
+    [], <<>> -> Ok(list.reverse(acc))
+    [], _ -> Error(error.NotUtf8(path))
+    [chunk, ..rest], _ -> {
+      let bits = bit_array.append(carry, chunk)
+      case split_utf8(bits, bit_array.byte_size(bits), 0) {
+        Ok(#(text, carry)) -> decode_chunks(rest, carry, [text, ..acc], path)
+        Error(_) -> Error(error.NotUtf8(path))
+      }
     }
-  })
-  |> result.all
+  }
+}
+
+// Splits `bits` into its longest valid UTF-8 prefix, leaving out up to
+// 3 trailing bytes, and the bytes left out.
+fn split_utf8(
+  bits: BitArray,
+  size: Int,
+  cut: Int,
+) -> Result(#(String, BitArray), Nil) {
+  case cut > 3 || cut > size {
+    True -> Error(Nil)
+    False -> {
+      let decoded = {
+        use head <- result.try(bit_array.slice(bits, 0, size - cut))
+        use text <- result.try(bit_array.to_string(head))
+        use tail <- result.map(bit_array.slice(bits, size - cut, cut))
+        #(text, tail)
+      }
+      case decoded {
+        Ok(_) -> decoded
+        Error(_) -> split_utf8(bits, size, cut + 1)
+      }
+    }
+  }
 }
 
 // ============================================================================

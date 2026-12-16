@@ -1173,6 +1173,28 @@ pub fn stream_bytes_test() {
   let assert Ok(_) = fio.delete(p)
 }
 
+pub fn stream_keeps_char_split_across_chunks_test() {
+  let p = "_test_stream_split.txt"
+  let content =
+    string.repeat("a", 65_535)
+    <> "é"
+    <> string.repeat("b", 65_534)
+    <> "€"
+    <> string.repeat("c", 65_531)
+    <> "😀"
+  let assert Ok(_) = fio.write(p, content)
+  let assert Ok(strings) = fio.stream(p)
+  string.concat(strings) |> should.equal(content)
+  let assert Ok(_) = fio.delete(p)
+}
+
+pub fn stream_rejects_truncated_char_test() {
+  let p = "_test_stream_truncated.txt"
+  let assert Ok(_) = fio.write_bits(p, <<"ab":utf8, 0xC3>>)
+  fio.stream(p) |> should.equal(Error(NotUtf8(p)))
+  let assert Ok(_) = fio.delete(p)
+}
+
 pub fn stream_test() {
   let p = "_test_stream.txt"
   let assert Ok(_) = fio.write(p, "hello")
