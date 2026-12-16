@@ -130,7 +130,9 @@ write_file_new(Path, Content) ->
 %% Atomic write: write to a sibling temp file, copy the permissions of the
 %% file it replaces, then rename(2).
 %% The temp lives in the same directory (same fs mount) so rename(2)
-%% is atomic on POSIX.
+%% is atomic on POSIX. The directory is not flushed afterwards: the file
+%% module cannot open directories, so after a power loss the rename may be
+%% lost and the old content kept.
 write_file_atomic(Path, Content) ->
     TmpPath = filename:join(filename:dirname(Path), unique_name(<<".__fio_tmp_">>)),
     run_atomic([
