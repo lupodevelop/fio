@@ -1,9 +1,10 @@
-import fio/error.{type FioError, Enotdir}
+import fio/error.{type FioError, Enoent, Enotdir}
 import fio/internal/io
 import fio/path.{join}
 import fio/types.{type FileInfo}
 import gleam/int
 import gleam/list
+import gleam/option.{type Option, None, Some}
 import gleam/result
 import gleam/set.{type Set}
 
@@ -62,12 +63,11 @@ fn do_list_recursive(
     }
     let full_path = join(root, item_rel)
 
-    use is_dir <- result.try(io.is_directory(full_path))
+    use dir <- result.try(directory_info(full_path))
 
-    case is_dir {
-      False -> Ok([item_rel, ..inner_acc])
-      True -> {
-        use info <- result.try(io.file_info(full_path))
+    case dir {
+      None -> Ok([item_rel, ..inner_acc])
+      Some(info) -> {
         let key = inode_key(info, full_path)
         case set.contains(visited, key) {
           // Already visited: list the entry but do not descend.
@@ -87,6 +87,7 @@ fn do_list_recursive(
 ///
 /// **Symlink loop safety**: directory symlinks whose resolved inode has
 /// already been visited are skipped silently rather than followed forever.
+/// A symlink whose target is missing is recreated as a symlink in `dest`.
 pub fn copy_directory(src: String, dest: String) -> Result(Nil, FioError) {
   use is_dir <- result.try(io.is_directory(src))
   case is_dir {
@@ -111,11 +112,10 @@ fn do_copy_directory(
     let src_path = join(src, item)
     let dest_path = join(dest, item)
 
-    use is_dir_item <- result.try(io.is_directory(src_path))
-    case is_dir_item {
-      False -> io.copy_file(src_path, dest_path)
-      True -> {
-        use info <- result.try(io.file_info(src_path))
+    use dir <- result.try(directory_info(src_path))
+    case dir {
+      None -> copy_file_or_link(src_path, dest_path)
+      Some(info) -> {
         let key = inode_key(info, src_path)
         case set.contains(visited, key) {
           True -> Ok(Nil)
@@ -125,4 +125,34 @@ fn do_copy_directory(
       }
     }
   })
+}
+
+// Metadata of `path` if it is a directory, following symlinks. `None` for
+// anything else, including a symlink whose target is missing.
+fn directory_info(path: String) -> Result(Option(FileInfo), FioError) {
+  case io.file_info(path) {
+    Ok(info) ->
+      case types.file_info_type(info) {
+        types.Directory -> Ok(Some(info))
+        _ -> Ok(None)
+      }
+    Error(Enoent) ->
+      case io.is_symlink(path) {
+        Ok(True) -> Ok(None)
+        _ -> Error(Enoent)
+      }
+    Error(e) -> Error(e)
+  }
+}
+
+// Copies a file; a symlink whose target is missing is recreated as is.
+fn copy_file_or_link(src: String, dest: String) -> Result(Nil, FioError) {
+  case io.copy_file(src, dest) {
+    Error(Enoent) ->
+      case io.read_link(src) {
+        Ok(target) -> io.create_symlink(target:, link: dest)
+        Error(_) -> Error(Enoent)
+      }
+    other -> other
+  }
 }

@@ -161,3 +161,31 @@ pub fn enotempty_test() {
 
   let _ = fio.delete_all(p)
 }
+
+pub fn list_recursive_lists_dangling_symlink_test() {
+  let root = "_test_list_dangling"
+  let _ = fio.delete_all(root)
+  let assert Ok(Nil) = fio.create_directory(root)
+  let assert Ok(Nil) =
+    fio.create_symlink(target: "missing", link: path.join(root, "broken"))
+
+  fio.list_recursive(root) |> should.equal(Ok(["broken"]))
+
+  let _ = fio.delete_all(root)
+}
+
+pub fn copy_directory_keeps_dangling_symlink_test() {
+  let src = "_test_copy_dangling_src"
+  let dest = "_test_copy_dangling_dest"
+  let _ = fio.delete_all(src)
+  let _ = fio.delete_all(dest)
+  let assert Ok(Nil) = fio.create_directory(src)
+  let assert Ok(Nil) =
+    fio.create_symlink(target: "missing", link: path.join(src, "broken"))
+
+  fio.copy_directory(src, dest) |> should.equal(Ok(Nil))
+  fio.read_link(path.join(dest, "broken")) |> should.equal(Ok("missing"))
+
+  let _ = fio.delete_all(src)
+  let _ = fio.delete_all(dest)
+}
