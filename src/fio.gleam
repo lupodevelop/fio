@@ -213,12 +213,10 @@ pub fn with_temp_directory(
   callback: fn(String) -> Result(a, FioError),
 ) -> Result(a, FioError) {
   let path = path.join(internal.tmp_dir(), internal.unique_name("fio_tmp_dir_"))
-  let result =
-    internal.create_directory(path)
-    |> result.try(fn(_) { callback(path) })
-
+  // Clean up only a directory this call created.
+  use _ <- result.try(internal.create_directory(path))
+  let result = callback(path)
   let _ = internal.delete_recursive(path)
-  // Best effort cleanup
   result
 }
 
