@@ -395,12 +395,20 @@ read_link(Path) ->
         {error, Reason} -> map_error(Reason)
     end.
 
+%% Hashes the file in 64 KiB reads instead of loading it whole.
 checksum(Path, Algo) ->
-    case file:read_file(Path) of
-        {ok, Bin} ->
-            AlgoAtom = hash_algorithm(Algo),
-            Hash = crypto:hash(AlgoAtom, Bin),
-            {ok, bin_to_hex(Hash)};
+    case file:open(Path, [read, raw, binary]) of
+        {ok, Fd} ->
+            Result = hash_file(Fd, crypto:hash_init(hash_algorithm(Algo))),
+            _ = file:close(Fd),
+            Result;
+        {error, Reason} -> map_error(Reason)
+    end.
+
+hash_file(Fd, State) ->
+    case file:read(Fd, 65536) of
+        {ok, Data} -> hash_file(Fd, crypto:hash_update(State, Data));
+        eof -> {ok, string:lowercase(binary:encode_hex(crypto:hash_final(State)))};
         {error, Reason} -> map_error(Reason)
     end.
 
@@ -408,9 +416,6 @@ hash_algorithm(<<"sha256">>) -> sha256;
 hash_algorithm(<<"sha512">>) -> sha512;
 hash_algorithm(<<"md5">>)    -> md5;
 hash_algorithm(_)            -> erlang:error(badarg).
-
-bin_to_hex(Bin) ->
-    list_to_binary([io_lib:format("~2.16.0b", [X]) || X <- binary_to_list(Bin)]).
 
 %% --- File Handles ---
 %%

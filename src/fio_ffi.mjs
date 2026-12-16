@@ -345,14 +345,24 @@ export function read_link(filePath) {
   }
 }
 
+// Hashes the file in 64 KiB reads instead of loading it whole.
 export function checksum(filePath, algo) {
+  let fd;
   try {
+    fd = fs.openSync(filePath, "r");
     const hash = crypto.createHash(algo);
-    const buf = fs.readFileSync(filePath);
-    hash.update(buf);
+    const buf = Buffer.alloc(65536);
+    let bytesRead;
+    while ((bytesRead = fs.readSync(fd, buf, 0, buf.length, null)) > 0) {
+      hash.update(buf.subarray(0, bytesRead));
+    }
     return new Ok(hash.digest("hex"));
   } catch (error) {
     return mapError(error);
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch (_) { }
+    }
   }
 }
 
